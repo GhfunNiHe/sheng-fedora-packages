@@ -2,13 +2,13 @@
 
 Name:           xiaomi-sheng-thp
 Version:        0.3.9
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Touch Host Processor for Xiaomi Pad 6S Pro
 License:        Apache-2.0
 URL:            https://github.com/ianchb/xiaomi-sheng-thp
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-v%{version}.tar.gz
 ExclusiveArch:  aarch64
-BuildRequires:  gcc-c++ glib2-devel libssc bluez-libs-devel
+BuildRequires:  gcc-c++ glib2-devel libssc-devel bluez-libs-devel
 BuildRequires:  systemd-rpm-macros
 Requires:       libssc glib2
 
@@ -45,6 +45,11 @@ systemctl enable xiaomi-sheng-thp.service
 %systemd_postun_with_restart xiaomi-sheng-thp.service
 
 %changelog
+* Wed Nov 25 2026 Sheng Packaging <packaging@sheng.local> - 0.3.9-3
+- Build against libssc-devel from Terra; this repo no longer packages libssc
+  (Terra carries 0.4.4 and splits the headers off). Runtime Requires: libssc
+  is unchanged.
+
 * Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 0.3.9-2
 - Ship the upstream license text (%license LICENSE, Apache-2.0), matching the
   SPDX headers already present in the sources

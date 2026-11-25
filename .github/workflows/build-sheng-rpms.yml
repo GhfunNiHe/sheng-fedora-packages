@@ -24,7 +24,7 @@ jobs:
       # Every compile goes through ccache: meson does not detect ccache by
       # itself (mesonbuild/envconfig.py never calls detect_compiler_cache()
       # any more), it honours CC/CXX from the environment, so these two lines
-      # are what put libssc and iio-sensor-proxy-ssc into the cache.
+      # are what put iio-sensor-proxy-ssc into the cache.
       # sheng-devauth's Makefile compiles with $(CC) and sets no CC of its own
       # (so an env CC beats make's built-in default), xiaomi-sheng-thp's uses
       # $(CXX) behind a `CXX ?= g++`. The kernel spec is not affected: every
@@ -53,6 +53,21 @@ jobs:
           # meson and plain-make packages compile long before that and need the
           # binary on PATH for the CC="ccache gcc" above to resolve.
           dnf install -y rpmdevtools dnf-plugins-core createrepo_c rpm-sign systemd-rpm-macros ccache
+
+      # libssc is no longer packaged here: Terra carries it at the same version
+      # this repo used to build (0.4.4) and splits the headers into
+      # libssc-devel, which is what the three consumers below build against.
+      # Installing terra-release drops the repo file into /usr/share/dnf5/repos.d,
+      # where dnf5 picks it up by default — the container has no Terra at all
+      # otherwise. --nogpgcheck covers only this bootstrap RPM: it is what
+      # brings in the signing key, so it cannot be verified by the key it
+      # installs. Every RPM fetched from Terra afterwards is checked normally.
+      - name: Enable Terra repository
+        run: |
+          dnf install -y --nogpgcheck \
+            --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
+            terra-release
+          dnf repolist --enabled | grep -qw terra
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -150,21 +165,15 @@ jobs:
         run: rpmbuild -ba --nodebuginfo ./sheng-fedora-configs/sheng-fedora-configs.spec && createrepo_c --update ~/rpmbuild/RPMS
 
       # ================================================================
-      # Phase 2: libssc
-      # ================================================================
-      - name: "Build: libssc"
-        run: |
-          cp libssc/wait_for_qmi_service.patch ~/rpmbuild/SOURCES/
-          dnf builddep -y ./libssc/libssc.spec
-          rpmbuild -ba --nodebuginfo ./libssc/libssc.spec
-          createrepo_c --update ~/rpmbuild/RPMS
-
-      # ================================================================
-      # Phase 3: Packages depending on libssc
+      # Phase 2: Packages depending on libssc
+      #
+      # libssc itself comes from Terra (enabled above), so there is no local
+      # RPM to install: `dnf builddep` resolves BuildRequires: libssc-devel
+      # from that repo, and the resulting packages require libssc (runtime),
+      # which Terra also provides.
       # ================================================================
       - name: "Build: iio-sensor-proxy-ssc"
         run: |
-          dnf install -y ~/rpmbuild/RPMS/*/libssc-*.rpm
           cp iio-sensor-proxy-ssc/49-iio-sensor-proxy.rules ~/rpmbuild/SOURCES/
           dnf builddep -y ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
           rpmbuild -ba --nodebuginfo ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
@@ -172,20 +181,18 @@ jobs:
 
       - name: "Build: xiaomi-sheng-thp"
         run: |
-          dnf install -y ~/rpmbuild/RPMS/*/libssc-*.rpm
           dnf builddep -y ./xiaomi-sheng-thp/xiaomi-sheng-thp.spec
           rpmbuild -ba --nodebuginfo ./xiaomi-sheng-thp/xiaomi-sheng-thp.spec
           createrepo_c --update ~/rpmbuild/RPMS
 
       - name: "Build: xiaomi-sheng-keyboard-helper"
         run: |
-          dnf install -y ~/rpmbuild/RPMS/*/libssc-*.rpm
           dnf builddep -y ./xiaomi-sheng-keyboard-helper/xiaomi-sheng-keyboard-helper.spec
           rpmbuild -ba --nodebuginfo ./xiaomi-sheng-keyboard-helper/xiaomi-sheng-keyboard-helper.spec
           createrepo_c --update ~/rpmbuild/RPMS
 
       # ================================================================
-      # Phase 4: Independent compiled packages
+      # Phase 3: Independent compiled packages
       # ================================================================
       - name: "Build: sheng-devauth"
         run: |
@@ -200,7 +207,7 @@ jobs:
           createrepo_c --update ~/rpmbuild/RPMS
 
       # ================================================================
-      # Phase 5: xiaomi-sheng-fingerprint
+      # Phase 4: xiaomi-sheng-fingerprint
       # ================================================================
       - name: "Build: xiaomi-sheng-fingerprint"
         run: |
@@ -209,7 +216,7 @@ jobs:
           createrepo_c --update ~/rpmbuild/RPMS
 
       # ================================================================
-      # Phase 6: Kernel (last, heaviest, with ccache)
+      # Phase 5: Kernel (last, heaviest, with ccache)
       # ================================================================
       - name: "Build: kernel-sm8550"
         run: |

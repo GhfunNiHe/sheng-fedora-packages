@@ -2,7 +2,7 @@
 
 Name:           iio-sensor-proxy-ssc
 Version:        3.9
-Release:        2%{?dist}
+Release:        3%{?dist}
 Provides:       iio-sensor-proxy%{?_isa}
 Conflicts:      iio-sensor-proxy
 Summary:        IIO sensors to D-Bus proxy (with Qualcomm SSC support)
@@ -18,7 +18,7 @@ ExclusiveArch:  aarch64
 BuildRequires:  gcc meson ninja-build
 BuildRequires:  glib2-devel libgudev-devel polkit-devel
 BuildRequires:  pkgconfig(udev) dbus-devel
-BuildRequires:  libssc libqmi-devel libmbim-devel
+BuildRequires:  libssc-devel libqmi-devel libmbim-devel
 BuildRequires:  systemd-rpm-macros
 Requires:       dbus glib2 libgudev polkit
 Requires:       libssc systemd
@@ -66,6 +66,11 @@ systemctl enable iio-sensor-proxy.service
 %systemd_postun_with_restart iio-sensor-proxy.service
 
 %changelog
+* Wed Nov 25 2026 Sheng Packaging <packaging@sheng.local> - 3.9-3
+- Build against libssc-devel from Terra instead of this repo's libssc RPM:
+  Terra owns libssc at the same version (0.4.4) and splits the headers off.
+  Runtime Requires: libssc is unchanged and is satisfied by Terra as well.
+
 * Fri Oct 16 2026 Sheng Packaging <packaging@sheng.local> - 3.9-2
 - License: GPLv3 -> SPDX GPL-3.0-or-later (matches upstream meson.build's GPLv3+)
 - Ship the upstream license text and README (%license COPYING, %doc README.md)
