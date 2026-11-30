@@ -21,10 +21,9 @@ jobs:
     container:
       image: fedora:latest
     env:
-      # Every compile goes through ccache: meson does not detect ccache by
-      # itself (mesonbuild/envconfig.py never calls detect_compiler_cache()
-      # any more), it honours CC/CXX from the environment, so these two lines
-      # are what put iio-sensor-proxy-ssc into the cache.
+      # Every compile goes through ccache. The specs here do not enable it
+      # themselves: they honour CC/CXX from the environment, so these two lines
+      # are what put the compiled packages into the cache.
       # sheng-devauth's Makefile compiles with $(CC) and sets no CC of its own
       # (so an env CC beats make's built-in default), xiaomi-sheng-thp's uses
       # $(CXX) behind a `CXX ?= g++`. The kernel spec is not affected: every
@@ -56,7 +55,7 @@ jobs:
 
       # libssc is no longer packaged here: Terra carries it at the same version
       # this repo used to build (0.4.4) and splits the headers into
-      # libssc-devel, which is what the three consumers below build against.
+      # libssc-devel, which is what the remaining consumers below build against.
       # Installing terra-release drops the repo file into /usr/share/dnf5/repos.d,
       # where dnf5 picks it up by default — the container has no Terra at all
       # otherwise. --nogpgcheck covers only this bootstrap RPM: it is what
@@ -122,7 +121,7 @@ jobs:
             fi
           done
           # Create tarballs for specs with local files (no external Source0)
-          for dir in alsa-xiaomi-sheng sheng-sensors sheng-fedora-configs; do
+          for dir in alsa-xiaomi-sheng sheng-sensors sheng-device-support; do
             name=$(rpmspec -q --queryformat "%{NAME}-%{VERSION}" "$dir/$dir.spec")
             tmpdir=$(mktemp -d)
             cp -r "$dir"/usr "$dir"/etc "$tmpdir/" 2>/dev/null || true
@@ -161,8 +160,8 @@ jobs:
           cp ./sheng-sensors/adsprpcd-sensorspd.service ~/rpmbuild/SOURCES/
           rpmbuild -ba --nodebuginfo ./sheng-sensors/sheng-sensors.spec && createrepo_c --update ~/rpmbuild/RPMS
 
-      - name: "Build: sheng-fedora-configs"
-        run: rpmbuild -ba --nodebuginfo ./sheng-fedora-configs/sheng-fedora-configs.spec && createrepo_c --update ~/rpmbuild/RPMS
+      - name: "Build: sheng-device-support"
+        run: rpmbuild -ba --nodebuginfo ./sheng-device-support/sheng-device-support.spec && createrepo_c --update ~/rpmbuild/RPMS
 
       # ================================================================
       # Phase 2: Packages depending on libssc
@@ -170,15 +169,9 @@ jobs:
       # libssc itself comes from Terra (enabled above), so there is no local
       # RPM to install: `dnf builddep` resolves BuildRequires: libssc-devel
       # from that repo, and the resulting packages require libssc (runtime),
-      # which Terra also provides.
+      # which Terra also provides. iio-sensor-proxy is no longer built here:
+      # the SSC-enabled package comes from the pocketblue/common COPR.
       # ================================================================
-      - name: "Build: iio-sensor-proxy-ssc"
-        run: |
-          cp iio-sensor-proxy-ssc/49-iio-sensor-proxy.rules ~/rpmbuild/SOURCES/
-          dnf builddep -y ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
-          rpmbuild -ba --nodebuginfo ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
-          createrepo_c --update ~/rpmbuild/RPMS
-
       - name: "Build: xiaomi-sheng-thp"
         run: |
           dnf builddep -y ./xiaomi-sheng-thp/xiaomi-sheng-thp.spec

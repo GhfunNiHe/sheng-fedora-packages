@@ -1,9 +1,9 @@
 %global debug_package %{nil}
 
-Name:           sheng-fedora-configs
+Name:           sheng-device-support
 Version:        1
-Release:        4%{?dist}
-Summary:        System configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
+Release:        6%{?dist}
+Summary:        Device support configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/runesign/mipad-6s-pro-linux
 BuildArch:      noarch
@@ -12,10 +12,14 @@ BuildRequires:  systemd-rpm-macros
 Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
+Obsoletes:      sheng-fedora-configs < 1-5
+Provides:       sheng-fedora-configs = %{version}-%{release}
 
 %global _firmwaredir %{_prefix}/lib/firmware
 
 %description
+System configuration and helper scripts required by the Xiaomi Pad 6S Pro
+(sheng) platform.
 
 %prep
 %autosetup
@@ -68,6 +72,14 @@ systemctl enable mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.serv
 %systemd_postun_with_restart sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
 
 %changelog
+* Mon Nov 30 2026 Sheng Packaging <packaging@sheng.local> - 1-6
+- Move 49-iio-sensor-proxy.rules to sheng-sensors, where the rest of the
+  sensor configuration lives.
+
+* Mon Nov 30 2026 Sheng Packaging <packaging@sheng.local> - 1-5
+- Rename sheng-fedora-configs to sheng-device-support; Obsoletes/Provides the
+  old name so upgrades replace it.
+
 * Mon Oct 19 2026 Sheng Packaging <packaging@sheng.local> - 1-4
 - Ship a qbootctl drop-in that orders qbootctl.service after the boot_a and
   boot_b udev device units, and require qbootctl so ABL sees the Linux slot
