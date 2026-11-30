@@ -6,7 +6,7 @@
 
 本仓库不再打包 `libssc` 和 `iio-sensor-proxy`：
 
-- `libssc` 由 [Terra](https://terra.fyralabs.com) 或 pocketblue/common 提供，两者都含 `libssc` 与 `libssc-devel`（Terra 0.4.4、pocketblue 0.4.1），`xiaomi-sheng-thp`、`xiaomi-sheng-keyboard-helper` 构建和运行都依赖它。不强制使用哪一家的版本，满足 `libssc.so.2` 即可。
+- `libssc` 由 [Terra](https://terra.fyralabs.com) 或 pocketblue/common 提供，两者都含 `libssc` 与 `libssc-devel`。pocketblue 的最新构建是 0.4.4，但 `fedora-45-aarch64` 仓库目前仍是 0.4.1（0.4.4 的构建没有包含 f45 chroot）；Terra 是 0.4.4。两者 ABI 相同（`libssc.so.2` / `LIBSSC_0.4.0`），`xiaomi-sheng-thp`、`xiaomi-sheng-keyboard-helper` 构建和运行都依赖它，满足 `libssc.so.2` 即可。
 - `iio-sensor-proxy` 由 [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) 提供（SSC-enabled 的 3.9-1）。Fedora 官方源也有同名包 3.9-3，但它不带 SSC 支持；必须让 pocketblue 的包优先，否则装到的代理看不到传感器。
 
 ### 安装 iio-sensor-proxy（只排除 Fedora 官方的同名包）
@@ -25,7 +25,7 @@ sudo dnf install iio-sensor-proxy
 实测这一步之后：
 
 - 安装选 pocketblue 的 `iio-sensor-proxy-3.9-1`（带 SSC）
-- `libssc` 仍是 Terra 的 `0.4.4`，不会被迫降到 0.4.1
+- `libssc` 当前 f45 上仍选 Terra 的 `0.4.4`（pocketblue 的 f45 仓库目前只有 0.4.1；其最新 0.4.4 构建未包含 f45 chroot）
 - 后续 `dnf upgrade iio-sensor-proxy` 保持 `3.9-1`
 - pocketblue/common 的 25 个包名仍然全部可见（`libssc`、`libssc-devel`、`hexagonrpc`、`q6voiced`、`ath10k-shutdown` 等）
 
