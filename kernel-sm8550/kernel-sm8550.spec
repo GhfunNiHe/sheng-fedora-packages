@@ -9,7 +9,7 @@
 %global PLATFORM_NAME sm8550
 
 Version:         %{KERNEL_RPMVER}
-Release:         1.%{DEVICE_NAME}%{?dist}
+Release:         2.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
@@ -49,7 +49,7 @@ cp %{SOURCE1} .config
 sed -i '/^CONFIG_LOCALVERSION=/d' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/CONFIG_LOCALVERSION_AUTO=n/' .config
 
-# Append extra config (zswap support); make olddefconfig normalizes it
+# Append extra config, then normalize it with olddefconfig.
 cat %{SOURCE3} >> .config
 
 %build
@@ -175,6 +175,9 @@ fi
 echo "Initramfs generated at ${INITRD_PATH}"
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-2.sheng
+- Keep the Netfilter module overrides and drop the local zswap overrides.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-1.sheng
 - Update to upstream 7.3.4.
 - Keep the standalone initramfs without assembling a UKI.
