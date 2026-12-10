@@ -298,7 +298,9 @@ class Publisher:
 
             self.update_tag()
             self.body_attempt = notes
-            self.request("PATCH", f"releases/{release['id']}", {"body": notes, "draft": False})
+            self.request("PATCH", f"releases/{release['id']}", {
+                "body": notes, "draft": False, "make_latest": "false",
+            })
         except (Exception, KeyboardInterrupt) as error:
             failures = self.rollback(release)
             detail = f"; rollback also failed: {'; '.join(failures)}" if failures else "; previous assets restored"

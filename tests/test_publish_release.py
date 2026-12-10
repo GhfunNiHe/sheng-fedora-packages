@@ -225,6 +225,25 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.github.release["tag_name"], "fedora-44-rpm")
         self.assertEqual(self.github.ref["object"]["sha"], NEW_SHA)
 
+    def test_create_and_refresh_never_mark_release_latest(self):
+        self.artifact("package-1.fc44.aarch64.rpm")
+        for existing in (True, False):
+            with self.subTest(existing=existing):
+                self.github = FakeGitHub()
+                if existing:
+                    self.github.release["make_latest"] = "true"
+                else:
+                    self.github.release = None
+                    self.github.ref = None
+                self.publisher().publish(self.artifacts)
+                release_writes = [payload for method, endpoint, payload in self.github.writes
+                                  if method in ("POST", "PATCH") and endpoint in
+                                  ("repos/test/repo/releases", "repos/test/repo/releases/1")]
+                self.assertTrue(release_writes)
+                self.assertTrue(all(payload.get("make_latest") == "false"
+                                    for payload in release_writes))
+                self.assertEqual(self.github.release["make_latest"], "false")
+
     def test_immutable_release_is_untouched(self):
         self.github.release["immutable"] = True
         self.artifact("package-1.fc44.aarch64.rpm")
