@@ -1,0 +1,168 @@
+name: Build Kernel
+
+# Standalone kernel build, manual trigger only. The kernel takes 30-90 min
+# even with a warm ccache — far heavier than every other package combined —
+# so it gets its own workflow instead of riding along with the full package
+# chain in build-sheng-rpms.yml.
+#
+# The device boots the Android way (boot.img containing Image.gz-dtb), NOT
+# via UEFI, so the boot_*.img files from mkbootimg are the primary artifacts.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Publish as a prerelease (untick to publish a full release)'
+        type: boolean
+        default: true
+
+# Kernel rebuilds supersede each other; never queue them up.
+concurrency:
+  group: build-kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build kernel RPM and boot images
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    container:
+      image: fedora:latest
+    env:
+      # kernel-sm8550.spec would default to 10G, which is GitHub's entire
+      # per-repository cache budget: one kernel cache would evict everything.
+      CCACHE_MAXSIZE: 4G
+
+    steps:
+      - name: Install build tools
+        run: |
+          dnf install -y rpmdevtools dnf-plugins-core createrepo_c spectool git-core
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup rpmbuild dirs
+        run: |
+          mkdir -p ~/rpmbuild/{BUILD,RPMS,SOURCES,SRPMS}
+          # The spec uses ${CCACHE_DIR:-$HOME/.ccache}; pin it here so the
+          # kernel cache is the directory the cache steps below handle.
+          mkdir -p "$HOME/.ccache"
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+
+      # Source0 (upstream tag tarball) and Source1 (sm8550.config) are URLs
+      # in the spec; the remaining sources are local files copied below.
+      - name: Download spec sources
+        run: |
+          spectool -g -R kernel-sm8550/kernel-sm8550.spec
+          cp scripts/mkbootimg ~/rpmbuild/SOURCES/mkbootimg
+          cp kernel-sm8550/extra-sm8550.config ~/rpmbuild/SOURCES/
+          cp kernel-sm8550/ukify.conf ~/rpmbuild/SOURCES/
+          cp kernel-sm8550/99-sheng-generic.conf ~/rpmbuild/SOURCES/
+
+      # ================================================================
+      # ccache: the same pool as build-sheng-rpms.yml, so a kernel warmed up by
+      # either workflow is reused by the other.
+      #
+      # Restore and save are separate steps on purpose. The combined
+      # actions/cache action hides the save in its post step, which is
+      # declared `post-if: success()`, and its `save-always` input is
+      # deprecated because it "does not work as intended" — so a failed kernel
+      # build would throw away everything it compiled and the next run would
+      # start cold again. `if: always()` on the save step is the documented
+      # replacement.
+      #
+      # The primary key carries github.run_id because a cache entry can never
+      # be overwritten: with a stable key the first successful run would pin
+      # the entry for good and every later run would only ever read that stale
+      # copy. The restore keys then pick up the newest entry of any run.
+      # ================================================================
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.ccache
+          key: ccache-sheng-sm8550-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-sheng-sm8550-${{ runner.os }}-${{ runner.arch }}-
+            ccache-sheng-sm8550-
+
+      - name: Build kernel
+        run: |
+          mkdir -p ~/.ccache
+          dnf builddep -y ./kernel-sm8550/kernel-sm8550.spec
+          rpmbuild -ba --nodebuginfo ./kernel-sm8550/kernel-sm8550.spec
+          echo "=== ccache stats ==="
+          ccache --show-stats
+
+          KREL=$(cat ~/rpmbuild/BUILD/kernel-version)
+          echo "KREL=$KREL" >> "$GITHUB_ENV"
+          {
+            echo "### Kernel build result"
+            echo ""
+            echo "- kernel release: \`${KREL}\`"
+            ls -lh ~/rpmbuild/BUILD/boot_*.img || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # boot_*.img are produced in %build but deliberately not packaged in
+      # the RPM (flashing is a manual, operator-driven step); collect them
+      # together with the RPM.
+      - name: Collect artifacts
+        run: |
+          mkdir -p ~/rpmbuild/out
+          cp ~/rpmbuild/BUILD/boot_*.img ~/rpmbuild/out/
+          cp ~/rpmbuild/RPMS/aarch64/*.rpm ~/rpmbuild/out/
+          ls -lh ~/rpmbuild/out/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: sheng-kernel-${{ env.KREL }}
+          path: ~/rpmbuild/out/**
+          # Keep as long as GitHub allows (90 days)
+          retention-days: 90
+          if-no-files-found: error
+
+      # Keep the compiled objects cached even when the build failed (see the
+      # note on the restore step). The key is this run's, so this only ever
+      # adds an entry; if it already exists the action warns and skips
+      # instead of failing.
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.ccache
+          key: ccache-sheng-sm8550-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+
+  # ==================================================================
+  # Publish the kernel artifacts as a GitHub release: a prerelease when the
+  # `prerelease` input is ticked (the default), a full release otherwise.
+  # Re-running with a different choice updates the existing kernel-<sha>
+  # release in place, which doubles as the prerelease -> release promotion.
+  # ==================================================================
+  release:
+    name: Create release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Get short commit SHA
+        run: echo "SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_ENV
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sheng-kernel-*
+          merge-multiple: true
+          path: artifacts
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: kernel-${{ env.SHORT_SHA }}
+          name: Kernel sm8550-sheng (${{ env.SHORT_SHA }})
+          files: artifacts/**
+          prerelease: ${{ inputs.prerelease }}
+          draft: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
