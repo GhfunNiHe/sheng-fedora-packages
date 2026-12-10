@@ -12,7 +12,9 @@ dnf install -y rpmdevtools dnf5-plugins git-core ccache
 mkdir -p "$rpmbuild_root"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,out} "$CCACHE_DIR"
 
 spectool -g -C "$rpmbuild_root/SOURCES" "$spec"
-install -m 0644 kernel-sm8550/extra-sm8550.config "$rpmbuild_root/SOURCES/"
+install -m 0644 kernel-sm8550/extra-sm8550.config \
+    kernel-sm8550/*.patch \
+    "$rpmbuild_root/SOURCES/"
 
 dnf builddep -y "$spec"
 rpmbuild -ba --nodebuginfo --define "_topdir $rpmbuild_root" "$spec"
