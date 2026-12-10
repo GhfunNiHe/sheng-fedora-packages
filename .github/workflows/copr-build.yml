@@ -1,17 +1,13 @@
 name: Copr Build
 
-# The `copr` branch is the Copr build branch: a push that touches a spec (or
-# .copr/ or this workflow) rebuilds only the affected packages, in dependency
-# order.  SRPMs are generated from here by .copr/make-srpm.sh through Copr's
+# The `copr` branch provides manual Copr builds in dependency order.
+# SRPMs are generated from here by .copr/make-srpm.sh through Copr's
 # "make srpm" SCM method, so the spec files stay buildable with a plain
 # `rpmbuild -ba` (see scripts/ci/build-rpms.sh).
 #
 # See .copr/README.md for the one-time setup (Copr project, chroots, secrets).
 
 on:
-  push:
-    branches:
-      - copr
   workflow_dispatch:
     inputs:
       packages:
