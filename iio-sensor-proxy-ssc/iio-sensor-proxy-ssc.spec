@@ -2,8 +2,11 @@
 
 Name:           iio-sensor-proxy-ssc
 Version:        3.9
-Release:        2%{?dist}
+Release:        3%{?dist}
 Provides:       iio-sensor-proxy%{?_isa}
+# Bare, versioned provide: gnome-settings-daemon asks for plain
+# "iio-sensor-proxy", which the ISA-suffixed provide alone does not satisfy.
+Provides:       iio-sensor-proxy = %{version}-%{release}
 Conflicts:      iio-sensor-proxy
 Summary:        IIO sensors to D-Bus proxy (with Qualcomm SSC support)
 # SPDX identifier instead of the legacy "GPLv3": upstream's meson.build declares
@@ -66,6 +69,11 @@ systemctl enable iio-sensor-proxy.service
 %systemd_postun_with_restart iio-sensor-proxy.service
 
 %changelog
+* Thu Dec 10 2026 mumuxiao722 <zy349931@163.com> - 3.9-3
+- Also provide the bare "iio-sensor-proxy = 3.9-3" capability.  The
+  ISA-suffixed provide is not enough for gnome-settings-daemon's
+  unversioned "Requires: iio-sensor-proxy".
+
 * Fri Oct 16 2026 Sheng Packaging <packaging@sheng.local> - 3.9-2
 - License: GPLv3 -> SPDX GPL-3.0-or-later (matches upstream meson.build's GPLv3+)
 - Ship the upstream license text and README (%license COPYING, %doc README.md)
