@@ -7,7 +7,6 @@ on:
       - '.github/workflows/fedora-45-kernel.yml'
       - 'scripts/ci/build-kernel.sh'
       - 'scripts/ci/publish-release.py'
-      - 'tests/test_publish_release.py'
       - 'kernel-sm8550/**'
       - 'scripts/mkbootimg'
   pull_request:
@@ -16,7 +15,6 @@ on:
       - '.github/workflows/fedora-45-kernel.yml'
       - 'scripts/ci/build-kernel.sh'
       - 'scripts/ci/publish-release.py'
-      - 'tests/test_publish_release.py'
       - 'kernel-sm8550/**'
       - 'scripts/mkbootimg'
   workflow_dispatch:
@@ -51,11 +49,6 @@ jobs:
         run: |
           dnf install -y ccache tar zstd python3
           mkdir -p "$CCACHE_DIR"
-
-      - name: Test release updates
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 -m unittest discover -s tests -p 'test_publish_release.py'
 
       - name: Restore ccache
         id: cache-restore

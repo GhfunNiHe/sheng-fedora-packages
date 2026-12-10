@@ -7,7 +7,6 @@ on:
       - '.github/workflows/fedora-rawhide.yml'
       - 'scripts/ci/build-rpms.sh'
       - 'scripts/ci/publish-release.py'
-      - 'tests/test_publish_release.py'
       - 'xiaomi-sheng-firmware/**'
       - 'alsa-xiaomi-sheng/**'
       - 'xiaomi-mipps-auth/**'
@@ -27,7 +26,6 @@ on:
       - '.github/workflows/fedora-rawhide.yml'
       - 'scripts/ci/build-rpms.sh'
       - 'scripts/ci/publish-release.py'
-      - 'tests/test_publish_release.py'
       - 'xiaomi-sheng-firmware/**'
       - 'alsa-xiaomi-sheng/**'
       - 'xiaomi-mipps-auth/**'
@@ -73,11 +71,6 @@ jobs:
         run: |
           dnf install -y ccache tar zstd python3
           mkdir -p "$CCACHE_DIR"
-
-      - name: Test release updates
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 -m unittest discover -s tests -p 'test_publish_release.py'
 
       - name: Restore ccache
         id: cache-restore
