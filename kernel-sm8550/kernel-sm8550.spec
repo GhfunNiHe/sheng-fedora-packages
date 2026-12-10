@@ -9,7 +9,7 @@
 %global PLATFORM_NAME sm8550
 
 Version:         %{KERNEL_RPMVER}
-Release:         2.%{DEVICE_NAME}%{?dist}
+Release:         3.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
@@ -21,9 +21,12 @@ Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{K
 Source2:         scripts/mkbootimg
 Source3:         extra-sm8550.config
 Source4:         99-sheng-generic.conf
+Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
+Patch1:          0002-media-iris-deblocking-filter-controls.patch
+Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
-BuildRequires:   clang lld llvm ccache
+BuildRequires:   clang lld llvm ccache patch
 
 Provides:        kernel               = %{version}-%{release}
 Provides:        kernel-core          = %{version}-%{release}
@@ -38,6 +41,7 @@ from a source archive with the commit hash resolved from the upstream tag
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
+%patch -P0 -P1 -P2 -p1 -F0
 
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
@@ -175,6 +179,10 @@ fi
 echo "Initramfs generated at ${INITRD_PATH}"
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-3.sheng
+- Adapt phxinyang's Iris decode-order and deblocking patches to 7.3.4.
+- Preserve timestamps on error buffers with Xilin Wu's Iris patch.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-2.sheng
 - Keep the Netfilter module overrides and drop the local zswap overrides.
 
