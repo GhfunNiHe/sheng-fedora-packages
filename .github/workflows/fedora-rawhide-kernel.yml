@@ -48,6 +48,7 @@ jobs:
       - name: Prepare ccache
         run: |
           dnf install -y ccache tar zstd
+          dnf upgrade -y zstd libzstd
           mkdir -p "$CCACHE_DIR"
 
       - name: Restore ccache
