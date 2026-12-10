@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/fedora-rawhide.yml'
       - 'scripts/ci/build-rpms.sh'
-      - 'scripts/ci/publish-release.py'
+      - 'scripts/ci/publish-release.sh'
       - 'xiaomi-sheng-firmware/**'
       - 'alsa-xiaomi-sheng/**'
       - 'xiaomi-mipps-auth/**'
@@ -14,7 +14,6 @@ on:
       - 'sheng-sensors/**'
       - 'sheng-fedora-configs/**'
       - 'libssc/**'
-      - 'iio-sensor-proxy-ssc/**'
       - 'xiaomi-sheng-thp/**'
       - 'xiaomi-sheng-keyboard-helper/**'
       - 'sheng-devauth/**'
@@ -25,7 +24,7 @@ on:
     paths:
       - '.github/workflows/fedora-rawhide.yml'
       - 'scripts/ci/build-rpms.sh'
-      - 'scripts/ci/publish-release.py'
+      - 'scripts/ci/publish-release.sh'
       - 'xiaomi-sheng-firmware/**'
       - 'alsa-xiaomi-sheng/**'
       - 'xiaomi-mipps-auth/**'
@@ -33,7 +32,6 @@ on:
       - 'sheng-sensors/**'
       - 'sheng-fedora-configs/**'
       - 'libssc/**'
-      - 'iio-sensor-proxy-ssc/**'
       - 'xiaomi-sheng-thp/**'
       - 'xiaomi-sheng-keyboard-helper/**'
       - 'sheng-devauth/**'
@@ -69,7 +67,7 @@ jobs:
 
       - name: Prepare ccache
         run: |
-          dnf install -y ccache tar zstd python3
+          dnf install -y ccache tar zstd
           mkdir -p "$CCACHE_DIR"
 
       - name: Restore ccache
@@ -141,7 +139,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/ci/publish-release.py \
-            --tag fedora-rawhide-rpm \
-            --component rpm \
-            --artifacts artifacts
+          bash scripts/ci/publish-release.sh fedora-rawhide-rpm rpm artifacts
