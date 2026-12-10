@@ -2,14 +2,14 @@
 # No debuginfo subpackage, matching the --nodebuginfo that the CI builds pass:
 # Copr has no way to pass extra rpmbuild options, so the spec has to say it.
 %global debug_package %{nil}
-%global KERNEL_VER 7.2.6
-%global KERNEL_TAG 7.2.6-mac
-%global KERNEL_RPMVER 7.2.6
+%global KERNEL_VER 7.3.4
+%global KERNEL_TAG 7.3.4
+%global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
 
 Version:         %{KERNEL_RPMVER}
-Release:         5.%{DEVICE_NAME}%{?dist}
+Release:         1.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
@@ -20,24 +20,21 @@ Source0:         %{url}/archive/%{KERNEL_TAG}.tar.gz
 Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{KERNEL_VER}/sm8550.config
 Source2:         scripts/mkbootimg
 Source3:         extra-sm8550.config
-Source4:         ukify.conf
-Source5:         99-sheng-generic.conf
+Source4:         99-sheng-generic.conf
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
-BuildRequires:   clang lld llvm ccache systemd-boot-unsigned systemd-ukify
+BuildRequires:   clang lld llvm ccache
 
 Provides:        kernel               = %{version}-%{release}
 Provides:        kernel-core          = %{version}-%{release}
 Provides:        kernel-modules       = %{version}-%{release}
 Provides:        kernel-modules-core  = %{version}-%{release}
 Requires:        dracut
-Requires:        systemd-ukify
-Requires:        systemd-boot-unsigned
 
 %description
-Mainline kernel for %{PLATFORM_NAME}, packaged for standard Fedora systems
-with UEFI boot support. Built from source archive with commit hash resolved
-from the upstream tag (e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXXXX).
+Mainline kernel for %{PLATFORM_NAME}, packaged for Fedora systems. Built
+from a source archive with the commit hash resolved from the upstream tag
+(e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXXXX).
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
@@ -119,9 +116,8 @@ chmod +x %{SOURCE2}
     --tags_offset 0x01e00000 --pagesize 4096 --id \
     -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_singleboot.img
 
-# 6. Install UKI/dracut config (consumed by %posttrans)
-install -Dm644 %{SOURCE4} %{buildroot}%{_sysconfdir}/systemd/ukify.conf
-install -Dm644 %{SOURCE5} %{buildroot}%{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
+# Install the initramfs configuration consumed by %posttrans.
+install -Dm644 %{SOURCE4} %{buildroot}%{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
 
 %files
 %license COPYING
@@ -133,7 +129,6 @@ install -Dm644 %{SOURCE5} %{buildroot}%{_sysconfdir}/dracut.conf.d/99-sheng-gene
 /boot/System.map-*
 /boot/config-*
 /usr/lib/modules/*
-%config(noreplace) %{_sysconfdir}/systemd/ukify.conf
 %config(noreplace) %{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
 
 %pre
@@ -171,16 +166,7 @@ echo "${KERNEL_RELEASE}" > /usr/lib/modules/.kernel-version
 # 1. Build module dependencies for the new kernel
 depmod -a "${KERNEL_RELEASE}"
 
-echo "--- Generating UKI for ${KERNEL_RELEASE} using dracut + ukify ---"
-
-UKI_DIR="/boot/efi/EFI/fedora"
 INITRD_PATH="/boot/initramfs-${KERNEL_RELEASE}.img"
-KERNEL_PATH="/boot/vmlinuz-${KERNEL_RELEASE}"
-DTB_PATH="/usr/lib/modules/${KERNEL_RELEASE}/dtb/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb"
-UKI_OUTPUT_PATH="${UKI_DIR}/fedora-${KERNEL_RELEASE}.efi"
-mkdir -p "${UKI_DIR}"
-
-# 2. Generate initramfs with dracut (reads /etc/dracut.conf.d/)
 dracut --kver "${KERNEL_RELEASE}" --force
 if [ ! -f "${INITRD_PATH}" ]; then
     echo "CRITICAL: dracut failed to generate initramfs at ${INITRD_PATH}" >&2
@@ -188,31 +174,11 @@ if [ ! -f "${INITRD_PATH}" ]; then
 fi
 echo "Initramfs generated at ${INITRD_PATH}"
 
-# 3. Assemble the UKI with systemd-ukify. Static config (Cmdline/Stub) is read
-#    from /etc/systemd/ukify.conf, which this package installs.
-if [ ! -f /usr/lib/systemd/boot/efi/linuxaa64.efi.stub ]; then
-    echo "CRITICAL: EFI stub /usr/lib/systemd/boot/efi/linuxaa64.efi.stub missing (install systemd-boot-unsigned)" >&2
-    exit 1
-fi
-ukify build \
-    --linux="${KERNEL_PATH}" \
-    --initrd="${INITRD_PATH}" \
-    --devicetree="${DTB_PATH}" \
-    --output="${UKI_OUTPUT_PATH}"
-
-if [ ! -f "${UKI_OUTPUT_PATH}" ]; then
-    echo "CRITICAL: ukify failed to generate UKI at ${UKI_OUTPUT_PATH}" >&2
-    rm -f "${INITRD_PATH}"
-    exit 1
-fi
-echo "SUCCESS: UKI generated at ${UKI_OUTPUT_PATH}"
-
-# 4. Remove the standalone initramfs; only the UKI is kept
-rm -f "${INITRD_PATH}"
-
-echo "--- UKI generation complete for ${KERNEL_RELEASE} ---"
-
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-1.sheng
+- Update to upstream 7.3.4.
+- Keep the standalone initramfs without assembling a UKI.
+
 * Sun Oct 18 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-5.sheng
 - Drop the optional sheng DTS patch logic and its patch file
 

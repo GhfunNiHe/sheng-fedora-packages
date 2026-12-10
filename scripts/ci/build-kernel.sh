@@ -14,7 +14,7 @@ mkdir -p "$rpmbuild_root"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,out} "$CCACH
 spectool -g -C "$rpmbuild_root/SOURCES" "$spec"
 install -m 0755 scripts/mkbootimg "$rpmbuild_root/SOURCES/"
 install -m 0644 kernel-sm8550/extra-sm8550.config \
-    kernel-sm8550/ukify.conf kernel-sm8550/99-sheng-generic.conf "$rpmbuild_root/SOURCES/"
+    kernel-sm8550/99-sheng-generic.conf "$rpmbuild_root/SOURCES/"
 
 dnf builddep -y "$spec"
 rpmbuild -ba --nodebuginfo --define "_topdir $rpmbuild_root" "$spec"
