@@ -2,7 +2,7 @@
 
 Name:           sheng-fedora-configs
 Version:        1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        System configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/runesign/mipad-6s-pro-linux
@@ -12,6 +12,7 @@ BuildRequires:  systemd-rpm-macros
 Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
+Requires:       alsa-utils
 
 %global _firmwaredir %{_prefix}/lib/firmware
 
@@ -68,6 +69,12 @@ systemctl enable mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.serv
 %systemd_postun_with_restart sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
 
 %changelog
+* Thu Dec 10 2026 mumuxiao722 <zy349931@163.com> - 1-5
+- Require alsa-utils: sheng-audio-init is skipped without amixer.
+- sheng-wlan.service: make the persist MAC check best effort, so a unit
+  with an empty /mnt/persist/kiwi_v2 still loads ath12k_wifi7 (ath12k
+  falls back to a random MAC) instead of having no WiFi at all.
+
 * Mon Oct 19 2026 Sheng Packaging <packaging@sheng.local> - 1-4
 - Ship a qbootctl drop-in that orders qbootctl.service after the boot_a and
   boot_b udev device units, and require qbootctl so ABL sees the Linux slot
