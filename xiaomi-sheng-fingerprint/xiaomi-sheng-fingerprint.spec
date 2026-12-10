@@ -10,7 +10,7 @@ Summary:        FPC1553 fingerprint sensor support for Xiaomi Pad 6S Pro
 License:        Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later
 URL:            https://github.com/ianchb/xiaomi-sheng-fingerprint
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-v%{version}.tar.gz
-Source1:        libfprint-src.tar.xz
+Source1:        https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v1.94.10/libfprint-v1.94.10.tar.gz#/libfprint-src.tar.xz
 ExclusiveArch:  aarch64
 BuildRequires:  gcc meson ninja-build patchelf curl
 BuildRequires:  glib2-devel libusb1-devel nss-devel libgusb-devel
