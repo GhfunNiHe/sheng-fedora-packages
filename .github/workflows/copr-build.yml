@@ -32,7 +32,7 @@ env:
     xiaomi-sheng-firmware alsa-xiaomi-sheng xiaomi-mipps-auth
     xiaomi-charger-mode sheng-sensors sheng-fedora-configs libssc
     xiaomi-sheng-thp xiaomi-sheng-keyboard-helper
-    sheng-devauth xiaomi-pen-status xiaomi-sheng-fingerprint
+    sheng-devauth xiaomi-pen-status xiaomi-sheng-fingerprint qualcomm-iris-vaapi
     kernel-sm8550
   # Optional repository variable, e.g. "sheng-sensors xiaomi-sheng-firmware",
   # to keep packages with unclear redistribution terms out of Copr.
