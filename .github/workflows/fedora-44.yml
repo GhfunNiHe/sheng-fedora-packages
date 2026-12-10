@@ -1,24 +1,6 @@
 name: Fedora 44 RPMs
 
 on:
-  push:
-    branches: [u-boot]
-    paths:
-      - '.github/workflows/fedora-44.yml'
-      - 'scripts/ci/build-rpms.sh'
-      - 'scripts/ci/publish-release.sh'
-      - 'xiaomi-sheng-firmware/**'
-      - 'alsa-xiaomi-sheng/**'
-      - 'xiaomi-mipps-auth/**'
-      - 'xiaomi-charger-mode/**'
-      - 'sheng-sensors/**'
-      - 'sheng-device-support/**'
-      - 'qualcomm-iris-vaapi/**'
-      - 'xiaomi-sheng-thp/**'
-      - 'xiaomi-sheng-keyboard-helper/**'
-      - 'sheng-devauth/**'
-      - 'xiaomi-pen-status/**'
-      - 'xiaomi-sheng-fingerprint/**'
   pull_request:
     branches: [u-boot]
     paths:

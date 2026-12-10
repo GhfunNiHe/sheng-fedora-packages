@@ -1,13 +1,6 @@
 name: Fedora 44 Kernel
 
 on:
-  push:
-    branches: [u-boot]
-    paths:
-      - '.github/workflows/fedora-44-kernel.yml'
-      - 'scripts/ci/build-kernel.sh'
-      - 'scripts/ci/publish-release.sh'
-      - 'kernel-sm8550/**'
   pull_request:
     branches: [u-boot]
     paths:

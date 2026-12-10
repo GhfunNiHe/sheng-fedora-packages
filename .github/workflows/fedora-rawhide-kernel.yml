@@ -1,13 +1,6 @@
 name: Fedora rawhide Kernel
 
 on:
-  push:
-    branches: [u-boot]
-    paths:
-      - '.github/workflows/fedora-rawhide-kernel.yml'
-      - 'scripts/ci/build-kernel.sh'
-      - 'scripts/ci/publish-release.sh'
-      - 'kernel-sm8550/**'
   pull_request:
     branches: [u-boot]
     paths:
