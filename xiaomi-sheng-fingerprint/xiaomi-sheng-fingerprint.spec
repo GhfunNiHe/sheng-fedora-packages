@@ -5,12 +5,12 @@
 
 Name:           xiaomi-sheng-fingerprint
 Version:        %{version_local}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        FPC1553 fingerprint sensor support for Xiaomi Pad 6S Pro
 License:        Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later
 URL:            https://github.com/ianchb/xiaomi-sheng-fingerprint
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-v%{version}.tar.gz
-Source1:        libfprint-src.tar.xz
+Source1:        https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v1.94.10/libfprint-v1.94.10.tar.gz#/libfprint-src.tar.xz
 ExclusiveArch:  aarch64
 BuildRequires:  gcc meson ninja-build patchelf curl
 BuildRequires:  glib2-devel libusb1-devel nss-devel libgusb-devel
@@ -49,7 +49,10 @@ objcopy --redefine-sym recv_ioctl=mink_recv_ioctl \
 ar rcs libminkadaptor-fixed.a mink_adaptor.c.o supplicant.c.o syscall.S.o
 
 cd "%{_builddir}/%{name}-%{version}"
-gcc -O2 -DNDEBUG -Wall -Wextra -fPIC -shared -pthread \
+# ${CC:-gcc} unquoted on purpose: the build environment sets CC="ccache gcc",
+# which has to expand to two words. This compile used to call gcc directly and
+# was the one object in the tree that never reached the cache.
+${CC:-gcc} -O2 -DNDEBUG -Wall -Wextra -fPIC -shared -pthread \
     -Wl,-soname,libfpc1553-qtee.so -Wl,-z,relro -Wl,-z,now \
     -Ibackend/include -Ithird_party/mink/include -Ithird_party/QCBOR/inc \
     -o "%{fingerprint_build_dir}/libfpc1553-qtee.so" \
@@ -72,7 +75,12 @@ install -m 0644 backend/include/*.h "%{fingerprint_build_dir}/backend/"
 # -------------------------------------------------------------------
 # 2. Build patched libfprint (private install, fpc1553 driver only)
 # -------------------------------------------------------------------
-export CCACHE_DISABLE=1
+# ccache stays ON here. It used to carry an `export CCACHE_DISABLE=1`, which
+# turned the largest compile in this package into a guaranteed miss on every
+# run. Nothing in this build is hostile to ccache: `meson setup` takes the
+# compiler from the environment, --buildtype=release --strip do not change the
+# object files, and the absolute -I/%{fingerprint_build_dir} paths only make
+# the hash version-specific, never wrong.
 
 mkdir -p "%{fingerprint_build_dir}/src"
 tar -xf %{SOURCE1} -C "%{fingerprint_build_dir}/src" --strip-components=1
@@ -135,6 +143,7 @@ install -Dm644 udev/99-qcomtee-fpc.rules \
     %{buildroot}%{_udevrulesdir}/99-qcomtee-fpc.rules
 
 %files
+%license LICENSE
 %dir %{_libdir}/xiaomi-sheng-fingerprint
 %{_libdir}/xiaomi-sheng-fingerprint/libfprint-2.so
 %{_libdir}/xiaomi-sheng-fingerprint/libfprint-2.so.2
@@ -174,3 +183,6 @@ fi
 %systemd_postun_with_restart qteesupplicant.service
 
 %changelog
+* Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 0.1.4-2
+- Ship the upstream license text (%license LICENSE, Apache-2.0); the LGPL/GPL
+  terms in the License tag come from the bundled libfprint sources

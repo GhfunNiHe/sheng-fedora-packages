@@ -4,7 +4,7 @@ name: Copr Build
 # .copr/ or this workflow) rebuilds only the affected packages, in dependency
 # order.  SRPMs are generated from here by .copr/make-srpm.sh through Copr's
 # "make srpm" SCM method, so the spec files stay buildable with a plain
-# `rpmbuild -ba` (see build-sheng-rpms.yml).
+# `rpmbuild -ba` (see scripts/ci/build-rpms.sh).
 #
 # See .copr/README.md for the one-time setup (Copr project, chroots, secrets).
 
@@ -12,10 +12,6 @@ on:
   push:
     branches:
       - copr
-    paths:
-      - '**/*.spec'
-      - '.copr/**'
-      - '.github/workflows/copr-build.yml'
   workflow_dispatch:
     inputs:
       packages:
@@ -31,13 +27,12 @@ concurrency:
 env:
   CLONE_URL: ${{ github.server_url }}/${{ github.repository }}.git
   COPR_PROJECT: ${{ vars.COPR_PROJECT || 'sheng_fedora_packages' }}
-  # Dependency order, dependencies first: fastrpc and libssc are BuildRequires
-  # of the packages that follow them.
+  # Build libssc before its THP and keyboard consumers.
   PACKAGE_ORDER: >-
     xiaomi-sheng-firmware alsa-xiaomi-sheng xiaomi-mipps-auth
-    xiaomi-charger-mode sheng-sensors sheng-fedora-configs fastrpc libssc
-    iio-sensor-proxy xiaomi-sheng-thp xiaomi-sheng-keyboard-helper
-    sheng-devauth hexagonrpc xiaomi-pen-status xiaomi-sheng-fingerprint
+    xiaomi-charger-mode sheng-sensors sheng-fedora-configs libssc
+    xiaomi-sheng-thp xiaomi-sheng-keyboard-helper
+    sheng-devauth xiaomi-pen-status xiaomi-sheng-fingerprint
     kernel-sm8550
   # Optional repository variable, e.g. "sheng-sensors xiaomi-sheng-firmware",
   # to keep packages with unclear redistribution terms out of Copr.
@@ -73,11 +68,14 @@ jobs:
               changed="$all"
           else
               files="$(git diff --name-only "$BEFORE" "$SHA" || true)"
-              if [ -z "$files" ] || echo "$files" | grep -q '^\.copr/'; then
+              if [ -z "$files" ] || echo "$files" | grep -Eq '^(\.copr/|\.github/workflows/copr-build\.yml$)'; then
                   # Packaging logic changed: it applies to every package.
                   changed="$all"
               else
-                  changed="$(echo "$files" | grep '\.spec$' | xargs -r -n1 dirname | tr '\n' ' ')"
+                  changed="$(printf '%s\n' "$files" | cut -d/ -f1 | sort -u | tr '\n' ' ')"
+                  if echo "$files" | grep -qx 'scripts/mkbootimg'; then
+                      changed="$changed kernel-sm8550"
+                  fi
               fi
           fi
 

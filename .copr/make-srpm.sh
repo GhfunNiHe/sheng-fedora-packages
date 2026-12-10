@@ -10,15 +10,11 @@
 #
 # Collecting the sources here, instead of pointing the spec files at download
 # URLs, keeps every spec buildable with a plain `rpmbuild -ba` straight from a
-# checkout -- which is what build-sheng-rpms.yml and day-to-day work rely on.
+# checkout -- which is what scripts/ci/build-rpms.sh relies on.
 set -euo pipefail
 
 spec_arg="${1:?usage: make-srpm.sh <spec> <outdir>}"
 outdir_arg="${2:?usage: make-srpm.sh <spec> <outdir>}"
-
-# Fedora's libfprint source is needed by xiaomi-sheng-fingerprint but is not
-# kept in git; pinned to the same version build-sheng-rpms.yml falls back to.
-libfprint_url="${LIBFPRINT_URL:-https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v1.94.10/libfprint-v1.94.10.tar.gz}"
 
 log() { printf '==> %s\n' "$*"; }
 
@@ -122,10 +118,6 @@ case "$pkg" in
         fi
         log "staging mkbootimg from $kb"
         install -m755 "$kb" "$srcdir/mkbootimg"
-        ;;
-    xiaomi-sheng-fingerprint)
-        # Source1: the libfprint source archive the private build patches.
-        fetch "$libfprint_url" libfprint-src.tar.xz
         ;;
 esac
 

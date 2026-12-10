@@ -2,7 +2,7 @@
 
 Name:           sheng-fedora-configs
 Version:        1
-Release:        2%{?dist}
+Release:        5%{?dist}
 Summary:        System configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/runesign/mipad-6s-pro-linux
@@ -12,6 +12,7 @@ BuildRequires:  systemd-rpm-macros
 Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
+Requires:       alsa-utils
 
 %global _firmwaredir %{_prefix}/lib/firmware
 
@@ -43,17 +44,18 @@ ln -s /mnt/persist/kiwi_v2/wlan_mac.bin \
 %{_unitdir}/sheng-audio-init.service
 %{_unitdir}/sheng-suspend-tuning.service
 %{_unitdir}/getty@tty1.service.d/autologin.conf
-%{_unitdir}/qbootctl.service.d/10-udev-settle.conf
+# ABL drains the slot retry counter unless qbootctl marks the Linux boot
+# successful; wait for udev to create both boot partition symlinks first.
+%{_unitdir}/qbootctl.service.d/wait-for-partitions.conf
 %{_unitdir}/rmtfs.service.d/10-sheng-no-rproc-sync.conf
 %{_unitdir}/waydroid-container.service.d/99-clean-stop.conf
 %{_prefix}/lib/tmpfiles.d/99-sheng-x11-unix.conf
 %{_prefix}/lib/systemd/system-shutdown/f2fs-root-shutdown
-%{_bindir}/sta
+# sta, the Android desktop entry and the icon moved to the dedicated
+# "switch-android" package.
 %{_libexecdir}/bootmac-fix
 %{_libexecdir}/sheng-audio-init
 %{_libexecdir}/sheng-suspend-tuning
-%{_datadir}/applications/Android.desktop
-%{_datadir}/icons/hicolor/scalable/apps/android.svg
 %{_firmwaredir}/ath12k/WCN7850/hw2.0/wlan_mac.bin
 
 %post
@@ -67,3 +69,13 @@ systemctl enable mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.serv
 %systemd_postun_with_restart sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
 
 %changelog
+* Thu Dec 10 2026 mumuxiao722 <zy349931@163.com> - 1-5
+- Require alsa-utils: sheng-audio-init is skipped without amixer.
+- sheng-wlan.service: make the persist MAC check best effort, so a unit
+  with an empty /mnt/persist/kiwi_v2 still loads ath12k_wifi7 (ath12k
+  falls back to a random MAC) instead of having no WiFi at all.
+
+* Mon Oct 19 2026 Sheng Packaging <packaging@sheng.local> - 1-4
+- Ship a qbootctl drop-in that orders qbootctl.service after the boot_a and
+  boot_b udev device units, and require qbootctl so ABL sees the Linux slot
+  marked successful.

@@ -1,8 +1,8 @@
 # Copr 构建
 
-`copr` 分支是构建分支：往它推送 spec 改动，只会重建受影响的包，按依赖顺序跑在
-[Copr](https://copr.fedorainfracloud.org/) 上。`main` 继续用 `build-sheng-rpms.yml`，
-本地 `rpmbuild` 构建全部包。
+`copr` 分支是构建分支：往它推送 spec、补丁或包内文件的改动，只会重建受影响的包，按依赖顺序跑在
+[Copr](https://copr.fedorainfracloud.org/) 上。`main` 使用 Fedora 44、45、rawhide 各自的工作流，
+通过 `scripts/ci/build-rpms.sh` 和 `scripts/ci/build-kernel.sh` 分开构建普通 RPM 和内核。
 
 ## 工作方式
 
@@ -15,7 +15,7 @@ Copr 的 `make_srpm` 方式把 SRPM 生成交回给我们，所以 `.copr/make-s
 CI 里那套手工步骤：
 
 - 下载 spec 里声明的 `SourceN`/`PatchN` URL；
-- 收集仓库内的本地源（`extra-sm8550.config`、`scripts/mkbootimg`、`libssc`/`hexagonrpc`
+- 收集仓库内的本地源（`extra-sm8550.config`、`scripts/mkbootimg`、`libssc`
   的补丁、udev 规则等）；
 - 用 `alsa-xiaomi-sheng`、`sheng-sensors`、`sheng-fedora-configs` 的 `etc/`、`usr/`
   树现场打出 payload tarball；
@@ -25,8 +25,9 @@ CI 里那套手工步骤：
 照旧可用。
 
 构建是逐个提交并等待结果的，因为 Copr 是从项目自己的仓库解析 `BuildRequires` 的：
-`fastrpc`、`libssc` 必须先构建出来，`iio-sensor-proxy`、`xiaomi-sheng-thp`、
-`xiaomi-sheng-keyboard-helper`、`hexagonrpc` 才能构建。`kernel-sm8550` 单独一个 job：
+`libssc` 必须先构建出来，`xiaomi-sheng-thp`、`xiaomi-sheng-keyboard-helper` 才能构建。
+`fastrpc` 使用 Fedora 包，带 SSC 支持的 `iio-sensor-proxy` 使用 pocketblue/common 包。
+`kernel-sm8550` 单独一个 job：
 没有包依赖它，它的 `%prep` 要联网（`git ls-remote`），而且它是最慢的一个。
 
 ## 构建跑在哪
@@ -36,9 +37,9 @@ CI 里那套手工步骤：
 | | Copr（`copr` 分支） | Actions（`ubuntu-24.04-arm`） |
 | --- | --- | --- |
 | 构建机 | 共享 aarch64 builder，磁盘 140 GB；核数见构建日志里的 `-j<N>` | `ubuntu-24.04-arm`：4 vCPU / 16 GB |
-| 构建环境 | 无状态 mock chroot（`fedora-44-aarch64`） | `fedora:latest` 容器 + 本地 `rpmbuild -ba` |
+| 构建环境 | 无状态 mock chroot（由 Copr 项目配置） | `fedora:44`、`fedora:45`、`fedora:rawhide` 容器 + 本地 `rpmbuild -ba` |
 | ccache | 没有，Copr builder 不跨构建保留 | 用 `actions/cache` 缓存 |
-| 时间上限 | 项目默认 5 小时，Fedora 实例最高 50 小时；内核 job 申请 6 小时 | job 上限 6 小时 |
+| 时间上限 | 项目默认 5 小时，Fedora 实例最高 50 小时；内核 job 申请 6 小时 | job 上限 3 小时 |
 | 内核冷构建 | 与 4 vCPU runner 同量级，约一小时 | 约一小时 |
 
 chroot 列表和超时上限属于项目设置；workflow 只覆盖超时和网络开关，而且只对内核覆盖——
