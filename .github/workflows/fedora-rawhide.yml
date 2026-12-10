@@ -1,0 +1,141 @@
+name: Fedora rawhide RPMs
+
+on:
+  push:
+    branches: [u-boot]
+    paths:
+      - '.github/workflows/fedora-rawhide.yml'
+      - 'scripts/ci/build-rpms.sh'
+      - 'scripts/ci/publish-release.sh'
+      - 'xiaomi-sheng-firmware/**'
+      - 'alsa-xiaomi-sheng/**'
+      - 'xiaomi-mipps-auth/**'
+      - 'xiaomi-charger-mode/**'
+      - 'sheng-sensors/**'
+      - 'sheng-device-support/**'
+      - 'xiaomi-sheng-thp/**'
+      - 'xiaomi-sheng-keyboard-helper/**'
+      - 'sheng-devauth/**'
+      - 'xiaomi-pen-status/**'
+      - 'xiaomi-sheng-fingerprint/**'
+  pull_request:
+    branches: [u-boot]
+    paths:
+      - '.github/workflows/fedora-rawhide.yml'
+      - 'scripts/ci/build-rpms.sh'
+      - 'scripts/ci/publish-release.sh'
+      - 'xiaomi-sheng-firmware/**'
+      - 'alsa-xiaomi-sheng/**'
+      - 'xiaomi-mipps-auth/**'
+      - 'xiaomi-charger-mode/**'
+      - 'sheng-sensors/**'
+      - 'sheng-device-support/**'
+      - 'xiaomi-sheng-thp/**'
+      - 'xiaomi-sheng-keyboard-helper/**'
+      - 'sheng-devauth/**'
+      - 'xiaomi-pen-status/**'
+      - 'xiaomi-sheng-fingerprint/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Fedora rawhide RPMs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    container:
+      image: fedora:rawhide
+    concurrency:
+      group: build-fedora-rawhide-rpm-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      CC: ccache gcc
+      CXX: ccache g++
+      CCACHE_MAXSIZE: 512M
+      CCACHE_SLOPPINESS: file_macro,locale,time_macros
+      CCACHE_NOHASHDIR: 'true'
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare ccache
+        run: |
+          dnf install -y ccache tar zstd
+          dnf upgrade -y zstd libzstd
+          mkdir -p "$CCACHE_DIR"
+
+      - name: Restore ccache
+        id: cache-restore
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-fedora-rawhide-rpm-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-fedora-rawhide-rpm-${{ runner.arch }}-
+
+      - name: Build
+        run: bash scripts/ci/build-rpms.sh
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: fedora-rawhide-rpm
+          path: ~/rpmbuild/out/*
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload source packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: fedora-rawhide-rpm-srpms
+          path: ~/rpmbuild/SRPMS/*.src.rpm
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Report ccache statistics
+        if: always()
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            ccache --show-stats --verbose
+          fi
+
+      - name: Save ccache
+        if: always() && steps.cache-restore.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-fedora-rawhide-rpm-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  release:
+    name: Update Fedora rawhide release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: release-fedora-rawhide-rpm
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          name: fedora-rawhide-rpm
+          path: artifacts
+
+      - name: Update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash scripts/ci/publish-release.sh fedora-rawhide-rpm rpm artifacts

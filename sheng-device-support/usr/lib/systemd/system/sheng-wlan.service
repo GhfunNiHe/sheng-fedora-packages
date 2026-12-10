@@ -6,7 +6,10 @@ ConditionPathExists=/proc/device-tree/compatible
 
 [Service]
 Type=oneshot
-ExecStartPre=/usr/bin/test -r /usr/lib/firmware/ath12k/WCN7850/hw2.0/wlan_mac.bin
+# Some units ship an empty /mnt/persist/kiwi_v2.  Do not let that keep
+# ath12k_wifi7 unloaded: without the module there is no WiFi at all, while
+# ath12k can still fall back to a random MAC.
+ExecStartPre=-/usr/bin/test -r /usr/lib/firmware/ath12k/WCN7850/hw2.0/wlan_mac.bin
 ExecStart=/usr/sbin/modprobe ath12k_wifi7
 RemainAfterExit=yes
 

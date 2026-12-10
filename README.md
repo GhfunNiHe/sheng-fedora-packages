@@ -2,6 +2,18 @@
 
 由于项目所有者换设备出了，在 `7f8b488` 的提交后的更改可能得不到测试验证，请自行测试，有问题请在 [issues](https://github.com/GhfunNiHe/sheng-fedora-packages/issues) 提出
 
+## 构建和下载
+
+`u-boot` 分支保留 U-Boot 的 extlinux 启动流程，内核更新为 7.3.4。普通 RPM 和内核分别构建，相关文件的推送和 PR 会自动触发；也可手动运行工作流并选择 `u-boot` 分支。
+
+| Fedora | 普通 RPM 工作流 | 内核工作流 |
+| --- | --- | --- |
+| 44 | [fedora-44.yml](.github/workflows/fedora-44.yml) | [fedora-44-kernel.yml](.github/workflows/fedora-44-kernel.yml) |
+| 45 | [fedora-45.yml](.github/workflows/fedora-45.yml) | [fedora-45-kernel.yml](.github/workflows/fedora-45-kernel.yml) |
+| Rawhide | [fedora-rawhide.yml](.github/workflows/fedora-rawhide.yml) | [fedora-rawhide-kernel.yml](.github/workflows/fedora-rawhide-kernel.yml) |
+
+从 Actions 运行的 artifacts 下载 RPM 和 SRPM。此分支的内核产物是 `kernel-sm8550` RPM；安装后由包脚本把内核和 DTB 同步到 ESP，供 U-Boot 加载。仓库的三个动态 Release 对应 `main` 构建。
+
 ## 依赖：libssc 来自 Terra 或 pocketblue/common，iio-sensor-proxy 来自 pocketblue/common
 
 本仓库不再打包 `libssc` 和 `iio-sensor-proxy`：
@@ -15,7 +27,7 @@ DNF 没有“单个包优先级”，`priority` 只能按仓库设置。但可�
 
 ```bash
 sudo dnf copr enable pocketblue/common
-sudo dnf config-manager setopt 'fedora.exclude=iio-sensor-proxy' 'updates.exclude=iio-sensor-proxy'
+sudo dnf config-manager setopt 'fedora.excludepkgs=iio-sensor-proxy' 'updates.excludepkgs=iio-sensor-proxy'
 
 sudo dnf install iio-sensor-proxy
 ```

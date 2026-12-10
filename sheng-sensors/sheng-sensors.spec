@@ -2,7 +2,7 @@
 
 Name:           sheng-sensors
 Version:        20240917
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Sensor configuration files for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/ianchb/sm8550-mainline
@@ -10,6 +10,7 @@ BuildArch:      noarch
 BuildRequires:  systemd-rpm-macros
 Requires:       fastrpc
 Requires:       fastrpc-services
+Requires:       polkit
 Source0:        %{name}-%{version}.tar.gz
 Source1:        adsprpcd-sensorspd.service
 
@@ -67,6 +68,9 @@ fi
 %systemd_postun_with_restart adsprpcd-sensorspd.service
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 20240917-5
+- Require polkit to evaluate the sensor access rule.
+
 * Mon Nov 30 2026 Sheng Packaging <packaging@sheng.local> - 20240917-4
 - Take over 49-iio-sensor-proxy.rules from the removed iio-sensor-proxy-ssc
   package, keeping the polkit rule next to the rest of the sensor config.
