@@ -24,7 +24,7 @@ jobs:
       # Every compile goes through ccache: meson does not detect ccache by
       # itself (mesonbuild/envconfig.py never calls detect_compiler_cache()
       # any more), it honours CC/CXX from the environment, so these two lines
-      # are what put libssc and iio-sensor-proxy-ssc into the cache.
+      # are what put libssc into the cache.
       # sheng-devauth's Makefile compiles with $(CC) and sets no CC of its own
       # (so an env CC beats make's built-in default), xiaomi-sheng-thp's uses
       # $(CXX) behind a `CXX ?= g++`. The kernel spec is not affected: every
@@ -161,15 +161,8 @@ jobs:
 
       # ================================================================
       # Phase 3: Packages depending on libssc
+      # iio-sensor-proxy comes from the pocketblue/common COPR.
       # ================================================================
-      - name: "Build: iio-sensor-proxy-ssc"
-        run: |
-          dnf install -y ~/rpmbuild/RPMS/*/libssc-*.rpm
-          cp iio-sensor-proxy-ssc/49-iio-sensor-proxy.rules ~/rpmbuild/SOURCES/
-          dnf builddep -y ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
-          rpmbuild -ba --nodebuginfo ./iio-sensor-proxy-ssc/iio-sensor-proxy-ssc.spec
-          createrepo_c --update ~/rpmbuild/RPMS
-
       - name: "Build: xiaomi-sheng-thp"
         run: |
           dnf install -y ~/rpmbuild/RPMS/*/libssc-*.rpm
