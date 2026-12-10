@@ -269,12 +269,11 @@ class Publisher:
         old_assets = self.assets(release["id"])
         old_by_name = {asset["name"]: asset for asset in old_assets}
         upload_url = release["upload_url"].split("{", 1)[0]
-        label = f"{self.component}: {self.sha} (run {self.run_id}/{self.run_attempt})"
         try:
             for index, (name, path) in enumerate(files.items()):
                 temporary_name = f"ci-upload-{self.component}-{self.token}-{index}"
                 uploaded = self.request("POST", upload_url + "?" + urlencode({
-                    "name": temporary_name, "label": label,
+                    "name": temporary_name,
                 }), input_file=path)
                 self.uploads.append(uploaded)
                 if uploaded.get("state") != "uploaded" or uploaded["size"] != path.stat().st_size:
@@ -288,7 +287,7 @@ class Publisher:
                         "name": f"ci-backup-{self.component}-{self.token}-{index}",
                     })
                 uploaded = self.uploads[index]
-                self.request("PATCH", f"releases/assets/{uploaded['id']}", {"name": name, "label": label})
+                self.request("PATCH", f"releases/assets/{uploaded['id']}", {"name": name, "label": ""})
 
             current = {asset["name"]: asset for asset in self.assets(release["id"])}
             for name, path in files.items():
