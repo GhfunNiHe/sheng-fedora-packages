@@ -1,0 +1,70 @@
+name: Build one COPR package
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Package directory to build
+        required: true
+        type: string
+      libssc_result:
+        description: Result of the prerequisite libssc COPR build
+        required: false
+        default: success
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build ${{ inputs.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    container:
+      image: fedora:latest
+    env:
+      COPR_PROJECT: ${{ vars.COPR_PROJECT || 'sheng_fedora_packages' }}
+      PACKAGE: ${{ inputs.package }}
+      CLONE_URL: ${{ github.server_url }}/${{ github.repository }}.git
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Check package dependency
+        env:
+          LIBSSC_RESULT: ${{ inputs.libssc_result }}
+        run: |
+          case "$PACKAGE" in
+              xiaomi-sheng-thp|xiaomi-sheng-keyboard-helper)
+                  if [ "$LIBSSC_RESULT" != success ]; then
+                      echo "Cannot build $PACKAGE: libssc did not succeed for all three Fedora targets. Retry after fixing the libssc build." >&2
+                      exit 1
+                  fi
+                  ;;
+          esac
+
+      - name: Install COPR client
+        run: dnf install -y copr-cli
+
+      - name: Submit source and wait for COPR
+        env:
+          COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
+          COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
+          COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
+          COPR_API_URL: ${{ secrets.COPR_API_URL || 'https://copr.fedorainfracloud.org' }}
+        run: |
+          set -euo pipefail
+          : "${COPR_LOGIN:?Set COPR_LOGIN in Actions secrets}"
+          : "${COPR_USERNAME:?Set COPR_USERNAME in Actions secrets}"
+          : "${COPR_TOKEN:?Set COPR_TOKEN in Actions secrets}"
+          copr-cli --config <(
+              printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+                  "$COPR_LOGIN" "$COPR_USERNAME" "$COPR_TOKEN" "$COPR_API_URL"
+          ) buildscm "$COPR_PROJECT" \
+              --clone-url "$CLONE_URL" --commit "$SHA" --type git \
+              --subdir "$PACKAGE" --spec "$PACKAGE.spec" --method make_srpm \
+              --chroot fedora-44-aarch64 --chroot fedora-45-aarch64 \
+              --chroot fedora-rawhide-aarch64 --enable-net on --timeout 21600
