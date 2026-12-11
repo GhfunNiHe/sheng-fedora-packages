@@ -11,7 +11,7 @@
 | 45 | [fedora-45.yml](.github/workflows/fedora-45.yml) | [fedora-45-kernel.yml](.github/workflows/fedora-45-kernel.yml) | [fedora-45-rpm](https://github.com/GhfunNiHe/sheng-fedora-packages/releases/tag/fedora-45-rpm) |
 | Rawhide | [fedora-rawhide.yml](.github/workflows/fedora-rawhide.yml) | [fedora-rawhide-kernel.yml](.github/workflows/fedora-rawhide-kernel.yml) | [fedora-rawhide-rpm](https://github.com/GhfunNiHe/sheng-fedora-packages/releases/tag/fedora-rawhide-rpm) |
 
-每个下载入口在该版本首次成功发布后创建，之后持续更新。普通包构建更新设备支持 RPM；内核构建更新 `kernel-sm8550` RPM 和 `boot_sheng_dualboot.img`、`boot_sheng_singleboot.img`。两类产物共用同一个 Release，各自替换旧文件，并分别记录源码提交和构建链接。三个标签随成功发布前移，不再按每次构建创建新 Release
+每个下载入口在该版本首次成功发布后创建，之后持续更新。普通包构建更新设备支持 RPM；内核构建更新 `kernel-sm8550` RPM 和 `boot_sheng_dualboot.img`、`boot_sheng_singleboot.img`，以及带 Plymouth 启动画面的 `boot_sheng_dualboot_plymouth.img`、`boot_sheng_singleboot_plymouth.img`。两类产物共用同一个 Release，各自替换旧文件，并分别记录源码提交和构建链接。三个标签随成功发布前移，不再按每次构建创建新 Release
 
 SRPM 可从对应 Actions 运行的 source packages artifact 下载。手动运行时选择 `main` 才会发布，其他分支只构建；失败构建保留编译缓存供重试使用。
 

@@ -9,7 +9,7 @@
 %global PLATFORM_NAME sm8550
 
 Version:         %{KERNEL_RPMVER}
-Release:         3.%{DEVICE_NAME}%{?dist}
+Release:         4.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
@@ -120,6 +120,18 @@ chmod +x %{SOURCE2}
     --tags_offset 0x01e00000 --pagesize 4096 --id \
     -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_singleboot.img
 
+# Plymouth variants: same kernel and dtb, with the graphical boot cmdline.
+%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
+    --cmdline "root=PARTLABEL=linux rootwait rw quiet splash plymouth.ignore-serial-consoles fbcon=map:1" \
+    --base 0x00000000 --kernel_offset 0x00008000 \
+    --tags_offset 0x01e00000 --pagesize 4096 --id \
+    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_dualboot_plymouth.img
+%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
+    --cmdline "root=PARTLABEL=userdata rootwait rw quiet splash plymouth.ignore-serial-consoles fbcon=map:1" \
+    --base 0x00000000 --kernel_offset 0x00008000 \
+    --tags_offset 0x01e00000 --pagesize 4096 --id \
+    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_singleboot_plymouth.img
+
 # Install the initramfs configuration consumed by %posttrans.
 install -Dm644 %{SOURCE4} %{buildroot}%{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
 
@@ -179,6 +191,10 @@ fi
 echo "Initramfs generated at ${INITRD_PATH}"
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-4.sheng
+- Activate SELinux through CONFIG_LSM so Fedora can relabel and enforce it.
+- Publish Plymouth variants of the single-boot and dual-boot boot images.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-3.sheng
 - Adapt phxinyang's Iris decode-order and deblocking patches to 7.3.4.
 - Preserve timestamps on error buffers with Xilin Wu's Iris patch.
