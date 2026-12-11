@@ -4,9 +4,9 @@
 %global source_sha256 c0482df86d95dcc0475d2aac26d7b0cf9966733edc46a6c060d3cd991839fce2
 %global tracked_sha256 183a9a332b54bb95d10f5ccbaad49640017beebbf5ea7ae9dc01b99361944f6f
 
-Name:           qualcomm-iris-vaapi
+Name:           libva-v4l2-iris
 Version:        0.1.0
-Release:        1.git%{shortcommit}%{?dist}
+Release:        2.git%{shortcommit}%{?dist}
 Summary:        VA-API driver for the Qualcomm Iris video decoder and encoder
 License:        MIT AND LGPL-2.1-or-later
 URL:            https://github.com/FFT-infra/qualcomm-iris-vaapi
@@ -20,8 +20,11 @@ BuildRequires:  pkgconfig(egl) pkgconfig(glesv2) pkgconfig(gbm)
 BuildRequires:  pkgconfig(vulkan)
 Requires:       v4l-utils
 Recommends:     libva-utils mesa-vulkan-drivers
+Provides:       qualcomm-iris-vaapi = %{version}-%{release}
+Provides:       qualcomm-iris-vaapi%{?_isa} = %{version}-%{release}
+Obsoletes:      qualcomm-iris-vaapi < 0.1.0-2
 Obsoletes:      libva-v4l2 < 1.2
-Conflicts:      qcom-va-driver libva-v4l2-iris
+Conflicts:      qcom-va-driver
 
 %description
 VA-API backend for the Qualcomm Iris V4L2 stateful video decoder and
@@ -30,7 +33,7 @@ and the upstream device diagnostics and client configuration commands.
 
 %prep
 printf '%s  %s\n' '%{source_sha256}' '%{SOURCE0}' | sha256sum -c -
-%autosetup -n %{name}-%{commit}
+%autosetup -n qualcomm-iris-vaapi-%{commit}
 
 %build
 %meson
@@ -66,6 +69,9 @@ sh scripts/refresh-install-manifest.sh \
 %{_datadir}/iris-vaapi/
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 0.1.0-2.git0bf39a0
+- Rename the package to libva-v4l2-iris and replace qualcomm-iris-vaapi.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 0.1.0-1.git0bf39a0
 - Package phxinyang's Qualcomm Iris VA-API driver from FFT-infra's fork.
 - Retain the upstream driver aliases, diagnostics and install manifest.
