@@ -5,7 +5,7 @@
 
 Name:           xiaomi-sheng-fingerprint
 Version:        %{version_local}
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        FPC1553 fingerprint sensor support for Xiaomi Pad 6S Pro
 License:        Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later
 URL:            https://github.com/ianchb/xiaomi-sheng-fingerprint
@@ -15,10 +15,12 @@ ExclusiveArch:  aarch64
 BuildRequires:  gcc meson ninja-build patchelf curl
 BuildRequires:  glib2-devel libusb1-devel nss-devel libgusb-devel
 BuildRequires:  libgudev-devel libfprint-devel systemd-rpm-macros
+# The package is only useful together with the daemon that loads it.
+Requires:       fprintd
 
 %description
 User-space support for the FPC1553 fingerprint sensor in the Xiaomi Pad 6S Pro
-12.4 (sheng). Installs privately under /usr/lib/xiaomi-sheng-fingerprint/
+12.4 (sheng). Installs privately under %{_libdir}/xiaomi-sheng-fingerprint/
 without overwriting the distribution's libfprint. Includes the FPC1553 QTEE
 backend library, a patched libfprint with the FPC1553 driver, QTEE
 supplicant, and systemd integration.
@@ -125,7 +127,7 @@ install -m 0755 prebuilt/aarch64/qteesupplicant %{buildroot}%{_libexecdir}/
 install -m 0755 prebuilt/aarch64/sfs_config %{buildroot}%{_libexecdir}/fpc-sfs-config
 for listener in prebuilt/aarch64/qtee-listeners/*.so.1.0.0; do
     name=$(basename "$listener")
-    base=${name%.1.0.0}
+    base=${name%.0.0}
     install -m 0644 "$listener" %{buildroot}%{_libdir}/qtee-listeners/"$name"
     ln -s "$name" %{buildroot}%{_libdir}/qtee-listeners/"$base"
 done
@@ -136,6 +138,13 @@ install -Dm644 systemd/qteesupplicant.service \
 install -Dm644 systemd/sfsconfig.service \
     %{buildroot}%{_unitdir}/sfsconfig.service
 install -Dm644 systemd/fprintd.service.d/10-xiaomi-sheng-fpc1553.conf \
+    %{buildroot}%{_unitdir}/fprintd.service.d/10-xiaomi-sheng-fpc1553.conf
+
+# Upstream ships Debian library paths in its units; Fedora uses %{_libdir}
+# (/usr/lib64), so without this neither service can load the QTEE libraries.
+sed -i "s|/usr/lib/aarch64-linux-gnu/qtee-listeners|%{_libdir}/qtee-listeners|" \
+    %{buildroot}%{_unitdir}/qteesupplicant.service
+sed -i "s|/usr/lib/xiaomi-sheng-fingerprint|%{_libdir}/xiaomi-sheng-fingerprint|" \
     %{buildroot}%{_unitdir}/fprintd.service.d/10-xiaomi-sheng-fpc1553.conf
 
 # udev
@@ -151,12 +160,16 @@ install -Dm644 udev/99-qcomtee-fpc.rules \
 %{_libdir}/xiaomi-sheng-fingerprint/libfpc1553-qtee.so
 %dir %{_libdir}/qtee-listeners
 %{_libdir}/qtee-listeners/libfsservice.so.1.0.0
+%{_libdir}/qtee-listeners/libfsservice.so.1
 %{_libdir}/qtee-listeners/libfsservice.so
 %{_libdir}/qtee-listeners/libgpfsservice.so.1.0.0
+%{_libdir}/qtee-listeners/libgpfsservice.so.1
 %{_libdir}/qtee-listeners/libgpfsservice.so
 %{_libdir}/qtee-listeners/librpmbservice.so.1.0.0
+%{_libdir}/qtee-listeners/librpmbservice.so.1
 %{_libdir}/qtee-listeners/librpmbservice.so
 %{_libdir}/qtee-listeners/libtimeservice.so.1.0.0
+%{_libdir}/qtee-listeners/libtimeservice.so.1
 %{_libdir}/qtee-listeners/libtimeservice.so
 %{_libexecdir}/qteesupplicant
 %{_libexecdir}/fpc-sfs-config
@@ -183,6 +196,11 @@ fi
 %systemd_postun_with_restart qteesupplicant.service
 
 %changelog
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 0.1.4-3
+- Require fprintd: the package only exists to feed it
+- Create the SONAME links (lib*.so.1) that qteesupplicant dlopen()s
+- Rewrite the Debian library paths in the systemd units to %{_libdir}
+
 * Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 0.1.4-2
 - Ship the upstream license text (%license LICENSE, Apache-2.0); the LGPL/GPL
   terms in the License tag come from the bundled libfprint sources
