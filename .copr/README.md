@@ -1,100 +1,71 @@
-# Copr 构建
+# COPR 构建
 
-`copr` 分支是构建分支：往它推送 spec、补丁或包内文件的改动，只会重建受影响的包，按依赖顺序跑在
-[Copr](https://copr.fedorainfracloud.org/) 上。`main` 使用 Fedora 44、45、rawhide 各自的工作流，
-通过 `scripts/ci/build-rpms.sh` 和 `scripts/ci/build-kernel.sh` 分开构建普通 RPM 和内核。
+COPR 工作流构建本仓库的全部 14 个包，覆盖 Fedora 44、45、Rawhide 的 `aarch64`，包括内核、固件和配置包。合并到 `main` 后，包源码或 COPR 打包配置的推送会自动触发，也可手动运行。
 
-## 工作方式
+## 构建流程
 
-`.github/workflows/copr-build.yml` 先挑出要构建的包，然后对每个包执行：
+`.github/workflows/copr-build.yml` 使用 `copr-cli buildscm` 提交源码仓库和本次推送或手动选择的 Git 提交。每个构建请求都指定下面三个 chroot：
 
-    copr-cli buildscm <project> --clone-url <repo> --commit <sha> --type git \
-        --subdir <pkg> --spec <pkg>.spec --method make_srpm
+```text
+fedora-44-aarch64
+fedora-45-aarch64
+fedora-rawhide-aarch64
+```
 
-Copr 的 `make_srpm` 方式把 SRPM 生成交回给我们，所以 `.copr/make-srpm.sh` 干的正是
-CI 里那套手工步骤：
+COPR 项目必须先启用这三个 chroot；`--chroot` 只选择构建目标，不会替项目启用它们。每个包生成一次 SRPM，再由三个目标环境分别编译；`noarch` 包同样提供给三个 Fedora 仓库。SRPM 的生成由 `.copr/make-srpm.sh` 完成：下载 spec 声明的远程源码，收集仓库内补丁和文件，为 `alsa-xiaomi-sheng`、`sheng-sensors`、`sheng-fedora-configs` 打包 `etc/`、`usr/` 源码，然后运行 `rpmbuild -bs`。
 
-- 下载 spec 里声明的 `SourceN`/`PatchN` URL；
-- 收集仓库内的本地源（`extra-sm8550.config`、`scripts/mkbootimg`、`libssc`
-  的补丁、udev 规则等）；
-- 用 `alsa-xiaomi-sheng`、`sheng-sensors`、`sheng-fedora-configs` 的 `etc/`、`usr/`
-  树现场打出 payload tarball；
-- 对着这个源码目录跑 `rpmbuild -bs`。
+普通包先构建 `libssc`，只有三种 chroot 全部成功后才会提交依赖它的 THP 和键盘包；失败时，这两个包的任务会明确报告依赖失败。其他普通包以最多四个并发任务运行；一个包失败不会取消其他独立包。内核独立构建，启用网络并使用六小时的 COPR 构建超时。每个 GitHub Actions 任务最多等待六小时，COPR 的排队时间也会消耗这段等待时间；Actions 超时不会取消已提交的 COPR 构建，可继续在 COPR 页面查看结果。
 
-因为这些都发生在 Copr 侧，spec 文件一个字都不用改：从普通 checkout 直接 `rpmbuild -ba`
-照旧可用。
+内核 spec 会在构建目录生成刷机用 `boot.img`，但不把镜像放进 RPM。此工作流提供 COPR RPM；GitHub Release 的引导镜像由 `scripts/ci/build-kernel.sh` 收集，并通过现有 Release 工作流发布。
 
-构建是逐个提交并等待结果的，因为 Copr 是从项目自己的仓库解析 `BuildRequires` 的：
-`libssc` 必须先构建出来，`xiaomi-sheng-thp`、`xiaomi-sheng-keyboard-helper` 才能构建。
-`fastrpc` 使用 Fedora 包，带 SSC 支持的 `iio-sensor-proxy` 使用 pocketblue/common 包。
-`kernel-sm8550` 单独一个 job：
-没有包依赖它，它的 `%prep` 要联网（`git ls-remote`），而且它是最慢的一个。
+## 创建 COPR 项目
 
-## 构建跑在哪
+先用 Fedora 账号登录 COPR，再打开 API 页面：<https://copr.fedorainfracloud.org/api/>。若使用下面的命令创建项目，先安装 `copr-cli`，并将 API 页面提供的完整配置保存到本机 `~/.config/copr`，权限设为仅当前用户可读写。
 
-构建在 Copr 那边执行，workflow 只负责提交任务。两边对照：
+```bash
+sudo dnf install copr-cli
+mkdir -p ~/.config
+# 将 API 页面提供的完整配置写入 ~/.config/copr 后执行：
+chmod 600 ~/.config/copr
+copr-cli whoami
+```
 
-| | Copr（`copr` 分支） | Actions（`ubuntu-24.04-arm`） |
-| --- | --- | --- |
-| 构建机 | 共享 aarch64 builder，磁盘 140 GB；核数见构建日志里的 `-j<N>` | `ubuntu-24.04-arm`：4 vCPU / 16 GB |
-| 构建环境 | 无状态 mock chroot（由 Copr 项目配置） | `fedora:44`、`fedora:45`、`fedora:rawhide` 容器 + 本地 `rpmbuild -ba` |
-| ccache | 没有，Copr builder 不跨构建保留 | 用 `actions/cache` 缓存 |
-| 时间上限 | 项目默认 5 小时，Fedora 实例最高 50 小时；内核 job 申请 6 小时 | job 上限 3 小时 |
-| 内核冷构建 | 与 4 vCPU runner 同量级，约一小时 | 约一小时 |
+在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中，按同一份 API 配置添加这些 Secrets：
 
-chroot 列表和超时上限属于项目设置；workflow 只覆盖超时和网络开关，而且只对内核覆盖——
-这两项必须和项目默认值不同。
+| Secret | 内容 |
+| --- | --- |
+| `COPR_LOGIN` | COPR API 登录名 |
+| `COPR_USERNAME` | COPR 用户名 |
+| `COPR_TOKEN` | COPR API token |
+| `COPR_API_URL` | 可选；默认 `https://copr.fedorainfracloud.org` |
 
-Copr 有更快的构建机（支持 aarch64，约 8 倍，磁盘 280 GB），但要走 issue 申请，官方口径是
-"普通机上预计超过约 2 小时"才值得申请。先看第一次内核构建的 `-j<N>` 和实际耗时再决定。
+项目默认为 `sheng_fedora_packages`。如果使用其他名称，在同一设置页面的 **Variables** 中添加 `COPR_PROJECT`，值填写 `project` 或 `owner/project`。
 
-## 一次性配置
+```bash
+copr-cli create sheng_fedora_packages \
+  --chroot fedora-44-aarch64 \
+  --chroot fedora-45-aarch64 \
+  --chroot fedora-rawhide-aarch64 \
+  --enable-net on \
+  --description "Fedora packages for Xiaomi Pad 6S Pro (sheng)"
+```
 
-1. 建项目（默认名 `sheng_fedora_packages`，可用 repository variable `COPR_PROJECT`
-   覆盖），只开 aarch64 chroot，并打开构建期网络：
+这三个 chroot 需在 COPR 实例可用，并且项目设置中都显示为已启用。源码下载和内核 `%prep` 需要构建网络，项目应开启网络访问。
 
-       copr-cli create sheng_fedora_packages --chroot fedora-44-aarch64 \
-           --enable-net on \
-           --description "Fedora packages for the Xiaomi Pad 6S Pro (sheng)"
+## 运行工作流
 
-   只开 aarch64 就够：所有编译包都是 `ExclusiveArch: aarch64`，多开一个 chroot 只会让
-   noarch 那几个包白建一遍。以后要改可以用
-   `copr-cli modify sheng_fedora_packages --chroot ...`。
+合并到 `main` 后，推送包目录、`.copr/`、本工作流或 `scripts/mkbootimg` 的改动会自动构建全部包。`copr` 分支的推送不会自动触发；其他文档或 GitHub Release 工作流的改动也不会触发。
 
-2. 把项目的构建超时调高。Copr 默认 5 小时，内核 job 申请 6 小时（`--timeout 21600`）。
+手动构建时，打开 **Actions → Copr Build → Run workflow**，选择分支并运行。GitHub 要求工作流文件存在于默认分支，才能提供此入口；工作流始终按本次触发的提交构建，不固定源码分支。
 
-3. 在 <https://copr.fedorainfracloud.org/api/> 建一个 API token。Copr 给的配置块长这样——
-   workflow 会把同样的内容写进 runner 上的 `~/.config/copr`，值取自仓库 secret：
+`libssc` 同时提供头文件、共享库和 pkg-config 文件；`xiaomi-sheng-thp` 与 `xiaomi-sheng-keyboard-helper` 在三个目标中都依赖它。Fedora 的 `fastrpc` 和 `fastrpc-services` 以及 Pocketblue 提供的启用 SSC 支持的 `iio-sensor-proxy` 来自外部仓库，不由此项目构建。传感器代理的安装方法见[主 README](../README.md#传感器代理使用-pocketblue-的-iio-sensor-proxy)。
 
-       [copr-cli]
-       login = <API login>
-       username = <Copr username>
-       token = <API token>
-       copr_url = https://copr.fedorainfracloud.org
+## 打包验证和分发许可
 
-   把四个值存成 repository secret：
+本地可对单个 spec 生成 SRPM；`COPR_STUB_SOURCES=1` 仅用空文件替代远程源码，不能验证实际下载、补丁应用或二进制编译：
 
-   | Secret | 值 |
-   | --- | --- |
-   | `COPR_LOGIN` | API login |
-   | `COPR_USERNAME` | Copr 用户名 |
-   | `COPR_TOKEN` | API token |
-   | `COPR_API_URL` | 可选，默认 `https://copr.fedorainfracloud.org` |
+```bash
+COPR_STUB_SOURCES=1 bash .copr/make-srpm.sh libssc/libssc.spec /tmp/libssc-srpm
+```
 
-4. 推送 `copr` 分支（本地已经有这个分支和 workflow）：
-
-       git push -u origin copr
-
-   第一次推送会构建全部包，之后的推送只构建改动过的。`workflow_dispatch` 可以传一个
-   空格分隔的包目录列表，留空表示构建全部。
-
-## 备注
-
-- `sheng-sensors` 打包的是高通 sensor 配置 blob，`xiaomi-sheng-firmware` 打包的是厂商固件，
-  两者的再分发条款都不符合 Copr 的服务条款。想把这两个排除在 Copr 之外，把 repository
-  variable `SKIP_PACKAGES` 设为 `sheng-sensors xiaomi-sheng-firmware` 即可，它们继续留在
-  GitHub release 里。
-- Copr builder 是无状态的，每次构建都是冷构建（ccache 也一样）：内核耗时和 4 vCPU 的
-  Actions runner 差不多（约 1 小时），但重复构建不会变快。
-- `COPR_STUB_SOURCES=1 .copr/make-srpm.sh <spec> <outdir>` 会用占位文件代替下载，适合在
-  不拉内核 tarball 的情况下检查打包逻辑。
+当前自动化会尝试全部包。构建能力和公开分发许可是不同问题：`sheng-devauth`、`sheng-fedora-configs`、`sheng-sensors`、`xiaomi-charger-mode`、`xiaomi-sheng-firmware` 的 spec 标记 `License: Unknown`，传感器配置和厂商固件还需要核实来源及再分发权。需要在公开项目发布这些包前完成许可证核查。
