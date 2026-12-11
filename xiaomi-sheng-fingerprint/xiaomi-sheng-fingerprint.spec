@@ -128,8 +128,10 @@ install -m 0755 prebuilt/aarch64/sfs_config %{buildroot}%{_libexecdir}/fpc-sfs-c
 for listener in prebuilt/aarch64/qtee-listeners/*.so.1.0.0; do
     name=$(basename "$listener")
     base=${name%.0.0}
+    unversioned=${name%.1.0.0}
     install -m 0644 "$listener" %{buildroot}%{_libdir}/qtee-listeners/"$name"
     ln -s "$name" %{buildroot}%{_libdir}/qtee-listeners/"$base"
+    ln -s "$name" %{buildroot}%{_libdir}/qtee-listeners/"$unversioned"
 done
 
 # systemd
