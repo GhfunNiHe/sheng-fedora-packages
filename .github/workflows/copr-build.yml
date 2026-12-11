@@ -15,7 +15,7 @@ on:
       - 'libssc/**'
       - 'libva-v4l2-iris/**'
       - 'sheng-devauth/**'
-      - 'sheng-fedora-configs/**'
+      - 'sheng-device-support/**'
       - 'sheng-sensors/**'
       - 'xiaomi-charger-mode/**'
       - 'xiaomi-mipps-auth/**'
@@ -54,7 +54,7 @@ jobs:
           - alsa-xiaomi-sheng
           - libva-v4l2-iris
           - sheng-devauth
-          - sheng-fedora-configs
+          - sheng-device-support
           - sheng-sensors
           - xiaomi-charger-mode
           - xiaomi-mipps-auth

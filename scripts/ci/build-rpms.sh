@@ -37,7 +37,7 @@ for spec in "${specs[@]}"; do
     done <<< "$source_listing"
 done
 
-for package in alsa-xiaomi-sheng sheng-sensors sheng-fedora-configs; do
+for package in alsa-xiaomi-sheng sheng-sensors sheng-device-support; do
     source_name=$(rpmspec -q --queryformat '%{NAME}-%{VERSION}' "$package/$package.spec")
     source_dir=$(mktemp -d)
     mkdir -p "$source_dir/$source_name"

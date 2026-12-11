@@ -1,8 +1,8 @@
 %global debug_package %{nil}
 
-Name:           sheng-fedora-configs
+Name:           sheng-device-support
 Version:        1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        System configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/runesign/mipad-6s-pro-linux
@@ -13,10 +13,16 @@ Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
 Requires:       alsa-utils
+Provides:       sheng-fedora-configs = %{version}-%{release}
+Obsoletes:      sheng-fedora-configs < 1-6
 
 %global _firmwaredir %{_prefix}/lib/firmware
+%global device_support_units mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
+%global device_support_state /run/rpm-state/%{name}
 
 %description
+Device support configuration and helper scripts for Xiaomi Pad 6S Pro
+(sheng), including boot, audio, network, and power management setup.
 
 %prep
 %autosetup
@@ -58,17 +64,43 @@ ln -s /mnt/persist/kiwi_v2/wlan_mac.bin \
 %{_libexecdir}/sheng-suspend-tuning
 %{_firmwaredir}/ath12k/WCN7850/hw2.0/wlan_mac.bin
 
+%pre
+rm -f %{device_support_state}/active-units
+
 %post
-%systemd_post mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
-systemctl enable mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service || :
+%systemd_post %{device_support_units}
 
 %preun
-%systemd_preun mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
+%systemd_preun %{device_support_units}
 
 %postun
 %systemd_postun_with_restart sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
 
+%triggerun -- sheng-fedora-configs < 1-6
+if [ -d /run/systemd/system ]; then
+    mkdir -p %{device_support_state}
+    for unit in %{device_support_units}; do
+        if systemctl is-active --quiet "$unit"; then
+            printf '%%s\n' "$unit"
+        fi
+    done > %{device_support_state}/active-units
+fi
+
+%posttrans
+systemctl enable %{device_support_units} || :
+if [ -f %{device_support_state}/active-units ]; then
+    while IFS= read -r unit; do
+        systemctl start "$unit" || :
+    done < %{device_support_state}/active-units
+    rm -f %{device_support_state}/active-units
+    rmdir %{device_support_state} || :
+fi
+
 %changelog
+* Sat Dec 12 2026 Sheng Packaging <packaging@sheng.local> - 1-6
+- Rename sheng-fedora-configs to sheng-device-support and replace the old
+  package on upgrade.
+
 * Thu Dec 10 2026 mumuxiao722 <zy349931@163.com> - 1-5
 - Require alsa-utils: sheng-audio-init is skipped without amixer.
 - sheng-wlan.service: make the persist MAC check best effort, so a unit
