@@ -55,12 +55,14 @@ jobs:
       - name: Install copr-cli
         run: dnf install -y copr-cli
 
-      - name: Configure copr-cli
+      - name: Submit and wait for libssc
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
           COPR_API_URL: ${{ secrets.COPR_API_URL || 'https://copr.fedorainfracloud.org' }}
+          SHA: ${{ github.sha }}
+          CHROOTS: ${{ env.COPR_CHROOTS }}
         run: |
           set -euo pipefail
           for name in COPR_LOGIN COPR_USERNAME COPR_TOKEN; do
@@ -69,28 +71,19 @@ jobs:
                   exit 1
               fi
           done
-          umask 077
-          mkdir -p ~/.config
-          cat > ~/.config/copr <<EOF
-          [copr-cli]
-          login = ${COPR_LOGIN}
-          username = ${COPR_USERNAME}
-          token = ${COPR_TOKEN}
-          copr_url = ${COPR_API_URL}
-          EOF
-          copr-cli whoami
-
-      - name: Submit and wait for libssc
-        env:
-          SHA: ${{ github.sha }}
-          CHROOTS: ${{ env.COPR_CHROOTS }}
-        run: |
-          set -euo pipefail
+          # copr-cli reads an INI file; pass it through a pipe, without writing credentials to disk.
+          copr_cli() {
+              command copr-cli --config <(
+                  printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+                      "$COPR_LOGIN" "$COPR_USERNAME" "$COPR_TOKEN" "$COPR_API_URL"
+              ) "$@"
+          }
+          copr_cli whoami
           args=()
           for chroot in $CHROOTS; do
               args+=(--chroot "$chroot")
           done
-          copr-cli buildscm "$COPR_PROJECT" \
+          copr_cli buildscm "$COPR_PROJECT" \
               --clone-url "$CLONE_URL" \
               --commit "$SHA" \
               --type git \
@@ -143,12 +136,15 @@ jobs:
       - name: Install copr-cli
         run: dnf install -y copr-cli
 
-      - name: Configure copr-cli
+      - name: Submit and wait for ${{ matrix.package }}
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
           COPR_API_URL: ${{ secrets.COPR_API_URL || 'https://copr.fedorainfracloud.org' }}
+          SHA: ${{ github.sha }}
+          CHROOTS: ${{ env.COPR_CHROOTS }}
+          PACKAGE: ${{ matrix.package }}
         run: |
           set -euo pipefail
           for name in COPR_LOGIN COPR_USERNAME COPR_TOKEN; do
@@ -157,29 +153,19 @@ jobs:
                   exit 1
               fi
           done
-          umask 077
-          mkdir -p ~/.config
-          cat > ~/.config/copr <<EOF
-          [copr-cli]
-          login = ${COPR_LOGIN}
-          username = ${COPR_USERNAME}
-          token = ${COPR_TOKEN}
-          copr_url = ${COPR_API_URL}
-          EOF
-          copr-cli whoami
-
-      - name: Submit and wait for ${{ matrix.package }}
-        env:
-          SHA: ${{ github.sha }}
-          CHROOTS: ${{ env.COPR_CHROOTS }}
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          set -euo pipefail
+          # copr-cli reads an INI file; pass it through a pipe, without writing credentials to disk.
+          copr_cli() {
+              command copr-cli --config <(
+                  printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+                      "$COPR_LOGIN" "$COPR_USERNAME" "$COPR_TOKEN" "$COPR_API_URL"
+              ) "$@"
+          }
+          copr_cli whoami
           args=()
           for chroot in $CHROOTS; do
               args+=(--chroot "$chroot")
           done
-          copr-cli buildscm "$COPR_PROJECT" \
+          copr_cli buildscm "$COPR_PROJECT" \
               --clone-url "$CLONE_URL" \
               --commit "$SHA" \
               --type git \
@@ -199,12 +185,14 @@ jobs:
       - name: Install copr-cli
         run: dnf install -y copr-cli
 
-      - name: Configure copr-cli
+      - name: Submit and wait for kernel
         env:
           COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
           COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
           COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
           COPR_API_URL: ${{ secrets.COPR_API_URL || 'https://copr.fedorainfracloud.org' }}
+          SHA: ${{ github.sha }}
+          CHROOTS: ${{ env.COPR_CHROOTS }}
         run: |
           set -euo pipefail
           for name in COPR_LOGIN COPR_USERNAME COPR_TOKEN; do
@@ -213,28 +201,19 @@ jobs:
                   exit 1
               fi
           done
-          umask 077
-          mkdir -p ~/.config
-          cat > ~/.config/copr <<EOF
-          [copr-cli]
-          login = ${COPR_LOGIN}
-          username = ${COPR_USERNAME}
-          token = ${COPR_TOKEN}
-          copr_url = ${COPR_API_URL}
-          EOF
-          copr-cli whoami
-
-      - name: Submit and wait for kernel
-        env:
-          SHA: ${{ github.sha }}
-          CHROOTS: ${{ env.COPR_CHROOTS }}
-        run: |
-          set -euo pipefail
+          # copr-cli reads an INI file; pass it through a pipe, without writing credentials to disk.
+          copr_cli() {
+              command copr-cli --config <(
+                  printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+                      "$COPR_LOGIN" "$COPR_USERNAME" "$COPR_TOKEN" "$COPR_API_URL"
+              ) "$@"
+          }
+          copr_cli whoami
           args=()
           for chroot in $CHROOTS; do
               args+=(--chroot "$chroot")
           done
-          copr-cli buildscm "$COPR_PROJECT" \
+          copr_cli buildscm "$COPR_PROJECT" \
               --clone-url "$CLONE_URL" \
               --commit "$SHA" \
               --type git \

@@ -20,17 +20,29 @@ COPR 项目必须先启用这三个 chroot；`--chroot` 只选择构建目标，
 
 ## 创建 COPR 项目
 
-先用 Fedora 账号登录 COPR，再打开 API 页面：<https://copr.fedorainfracloud.org/api/>。若使用下面的命令创建项目，先安装 `copr-cli`，并将 API 页面提供的完整配置保存到本机 `~/.config/copr`，权限设为仅当前用户可读写。
+先用 Fedora 账号登录 COPR，再打开 API 页面：<https://copr.fedorainfracloud.org/api/>。认证信息通过环境变量传入；GitHub Actions 从 Secrets 注入这些变量。`copr-cli` 的 INI 配置通过进程管道提供，不写入仓库或 `~/.config/copr`。
+
+本地操作使用 Bash，安装 `copr-cli` 后，在提示处输入 API 页面给出的值。token 输入不会回显，实际值不出现在命令历史中：
 
 ```bash
 sudo dnf install copr-cli
-mkdir -p ~/.config
-# 将 API 页面提供的完整配置写入 ~/.config/copr 后执行：
-chmod 600 ~/.config/copr
-copr-cli whoami
+read -r -p 'COPR API login: ' COPR_LOGIN
+read -r -p 'COPR username: ' COPR_USERNAME
+read -r -s -p 'COPR API token: ' COPR_TOKEN
+printf '\n'
+export COPR_LOGIN COPR_USERNAME COPR_TOKEN
+export COPR_API_URL=https://copr.fedorainfracloud.org
+
+copr_cli() {
+    command copr-cli --config <(
+        printf '[copr-cli]\nlogin = %s\nusername = %s\ntoken = %s\ncopr_url = %s\n' \
+            "$COPR_LOGIN" "$COPR_USERNAME" "$COPR_TOKEN" "$COPR_API_URL"
+    ) "$@"
+}
+copr_cli whoami
 ```
 
-在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中，按同一份 API 配置添加这些 Secrets：
+在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中，按同一份 API 配置添加这些 Secrets。仓库文件只引用 Secret 名称，不填写实际值：
 
 | Secret | 内容 |
 | --- | --- |
@@ -42,7 +54,7 @@ copr-cli whoami
 项目默认为 `sheng_fedora_packages`。如果使用其他名称，在同一设置页面的 **Variables** 中添加 `COPR_PROJECT`，值填写 `project` 或 `owner/project`。
 
 ```bash
-copr-cli create sheng_fedora_packages \
+copr_cli create sheng_fedora_packages \
   --chroot fedora-44-aarch64 \
   --chroot fedora-45-aarch64 \
   --chroot fedora-rawhide-aarch64 \
