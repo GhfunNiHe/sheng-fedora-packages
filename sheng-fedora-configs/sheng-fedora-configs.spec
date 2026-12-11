@@ -2,7 +2,7 @@
 
 Name:           sheng-fedora-configs
 Version:        1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        System configuration and helper scripts for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/runesign/mipad-6s-pro-linux
@@ -13,6 +13,8 @@ Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
 Requires:       alsa-utils
+Requires:       acl
+Requires:       sheng-sensors
 
 %global _firmwaredir %{_prefix}/lib/firmware
 
@@ -32,6 +34,12 @@ cp -a usr/* %{buildroot}%{_prefix}/
 mkdir -p %{buildroot}%{_firmwaredir}/ath12k/WCN7850/hw2.0
 ln -s /mnt/persist/kiwi_v2/wlan_mac.bin \
     %{buildroot}%{_firmwaredir}/ath12k/WCN7850/hw2.0/wlan_mac.bin
+# Paths the DSP/sensor daemons look at; the files themselves live under
+# the sheng-sensors and persist locations.
+mkdir -p %{buildroot}/odm/etc/sensors %{buildroot}/mnt/vendor
+ln -s /usr/share/qcom/sm8550/Xiaomi/sheng/config \
+    %{buildroot}/odm/etc/sensors/config
+ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 
 %files
 %{_prefix}/lib/modprobe.d/sheng-wlan.conf
@@ -57,6 +65,8 @@ ln -s /mnt/persist/kiwi_v2/wlan_mac.bin \
 %{_libexecdir}/sheng-audio-init
 %{_libexecdir}/sheng-suspend-tuning
 %{_firmwaredir}/ath12k/WCN7850/hw2.0/wlan_mac.bin
+/odm/etc/sensors/config
+/mnt/vendor/persist
 
 %post
 %systemd_post mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
@@ -69,6 +79,12 @@ systemctl enable mnt-persist.mount sheng-wlan.service bootmac-fix-bluetooth.serv
 %systemd_postun_with_restart sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service
 
 %changelog
+* Sat Dec 12 2026 mumuxiao722 <zy349931@163.com> - 1-6
+- Require acl: 60-fastrpc.rules uses /bin/setfacl on /dev/dma_heap/system;
+  without it the DSP daemons fail with out of memory.
+- Link /odm/etc/sensors/config to the sheng-sensors config directory and
+  /mnt/vendor/persist to /mnt/persist, the paths the daemons expect.
+
 * Thu Dec 10 2026 mumuxiao722 <zy349931@163.com> - 1-5
 - Require alsa-utils: sheng-audio-init is skipped without amixer.
 - sheng-wlan.service: make the persist MAC check best effort, so a unit
