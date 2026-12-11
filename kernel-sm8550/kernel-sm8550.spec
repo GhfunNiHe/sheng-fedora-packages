@@ -147,7 +147,7 @@ label sheng
 	menu label Fedora (sheng)
 	kernel ../sheng/vmlinuz
 	fdt ../sheng/sheng.dtb
-	append root=$ROOT_SPEC rootwait rw console=tty0 quiet systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256 lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf
+	append root=$ROOT_SPEC rootwait rw console=tty0 systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256
 EOF
     echo "kernel-%{PLATFORM_NAME}: created /boot/extlinux/extlinux.conf (root=$ROOT_SPEC)"
 else
