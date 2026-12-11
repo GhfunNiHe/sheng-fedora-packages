@@ -115,80 +115,41 @@ if [ -z "$KERNEL_RELEASE" ]; then
 fi
 echo "kernel-%{PLATFORM_NAME}: configuring U-Boot boot for ${KERNEL_RELEASE}"
 
-# 1. The boot chain cannot be updated without the expected ESP. It must be
-#    mounted at /boot/efi, be a vfat filesystem, and identify as the sheng ESP
-#    by either PARTLABEL=esp or filesystem LABEL=ESP (either one is enough; the
-#    LABEL form also covers a partitionless rootfs image, which cannot carry a
-#    PARTLABEL). A missing, unmounted or unexpected ESP is a configuration
-#    error: fail with a recovery hint instead of writing boot files to the
-#    wrong filesystem.
-if [ ! -d /boot/efi ]; then
-    echo "ERROR: ESP mount point /boot/efi was not found." >&2
-    echo "  Add the ESP to /etc/fstab, mount it at /boot/efi, then run:" >&2
-    echo "  dnf reinstall kernel-%{PLATFORM_NAME}" >&2
-    exit 1
-fi
-if ! mountpoint -q /boot/efi; then
-    echo "ERROR: ESP is not mounted at /boot/efi." >&2
-    echo "  Mount it, then run: dnf reinstall kernel-%{PLATFORM_NAME}" >&2
-    exit 1
-fi
-ESP_FSTYPE=$(findmnt -n -o FSTYPE --target /boot/efi 2>/dev/null || true)
-if [ "$ESP_FSTYPE" != vfat ]; then
-    echo "ERROR: /boot/efi is not a vfat ESP (found: ${ESP_FSTYPE:-unknown})." >&2
-    echo "  Refusing to write boot files to the wrong filesystem." >&2
-    exit 1
-fi
-ESP_PARTLABEL=$(findmnt -n -o PARTLABEL --target /boot/efi 2>/dev/null || true)
-ESP_LABEL=$(findmnt -n -o LABEL --target /boot/efi 2>/dev/null || true)
-if [ "$ESP_PARTLABEL" != esp ] && [ "$ESP_LABEL" != ESP ]; then
-    echo "ERROR: /boot/efi is vfat but has PARTLABEL='${ESP_PARTLABEL:-<empty>}' and LABEL='${ESP_LABEL:-<empty>}'." >&2
-    echo "  Expected PARTLABEL=esp or LABEL=ESP." >&2
-    echo "  Unmount it and mount the sheng ESP at /boot/efi, then run:" >&2
-    echo "  dnf reinstall kernel-%{PLATFORM_NAME}" >&2
-    exit 1
-fi
-
-# 2. Module dependency database. ext4/UFS are built in, so the kernel mounts
+# 1. Module dependency database. ext4/UFS are built in, so the kernel mounts
 #    root directly and no initramfs is generated (no-initramfs direct boot).
 depmod -a "${KERNEL_RELEASE}"
 
-# 3. Sync the kernel and DTB to the ESP under stable, version-less names.
-#    U-Boot's booti needs the uncompressed Image and /boot/vmlinuz-<ver> IS
-#    that Image. Only the current kernel lives on the ESP: a stale vmlinuz.prev
-#    is removed instead of being carried along as a fallback.
-ESP_DIR=/boot/efi/sheng
-mkdir -p "${ESP_DIR}"
-rm -f "${ESP_DIR}/vmlinuz.prev"
-cp -f "/boot/vmlinuz-${KERNEL_RELEASE}" "${ESP_DIR}/vmlinuz"
+# 2. Keep version-less copies under /boot/sheng so extlinux never has to
+#    change when the kernel version changes.
+mkdir -p /boot/sheng
+cp -f "/boot/vmlinuz-${KERNEL_RELEASE}" /boot/sheng/vmlinuz
 cp -f "/boot/sm8550-xiaomi-%{DEVICE_NAME}-${KERNEL_RELEASE}.dtb" \
-    "${ESP_DIR}/sm8550-xiaomi-%{DEVICE_NAME}.dtb"
+    /boot/sheng/sheng.dtb
 sync
 
-# 4. extlinux.conf is written only when absent: an upgrade must never clobber a
-#    boot entry the user may have hand-tuned. root= is taken verbatim from the
-#    "/" entry of /etc/fstab, where the rootfs build (or the user) decides which
-#    partition to boot from; PARTLABEL=/UUID=/LABEL=/dev/... are all valid
-#    kernel root= values, with a fallback to the established default.
-if [ ! -f /boot/efi/extlinux/extlinux.conf ]; then
-    mkdir -p /boot/efi/extlinux
+# 3. extlinux.conf is written only when absent: an upgrade must never clobber
+#    a boot entry the user may have hand-tuned. root= is taken verbatim from
+#    the "/" entry of /etc/fstab; PARTLABEL=/UUID=/LABEL=/dev/... are all
+#    valid kernel root= values, with a fallback to the established default.
+if [ ! -f /boot/extlinux/extlinux.conf ]; then
+    mkdir -p /boot/extlinux
     ROOT_SPEC=$(awk '!/^[[:space:]]*#/ && $2 == "/" { print $1; exit }' /etc/fstab 2>/dev/null || true)
     if [ -z "$ROOT_SPEC" ]; then
         ROOT_SPEC="PARTLABEL=linux"
         echo "kernel-%{PLATFORM_NAME}: no root entry in /etc/fstab, falling back to root=$ROOT_SPEC" >&2
     fi
 
-    cat > /boot/efi/extlinux/extlinux.conf <<EOF
+    cat > /boot/extlinux/extlinux.conf <<EOF
 timeout 3
 default sheng
 
 label sheng
 	menu label Fedora (sheng)
-	kernel /sheng/vmlinuz
-	fdt /sheng/sm8550-xiaomi-%{DEVICE_NAME}.dtb
-	append root=$ROOT_SPEC rootwait rw console=tty0 quiet systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3
+	kernel ../sheng/vmlinuz
+	fdt ../sheng/sheng.dtb
+	append root=$ROOT_SPEC rootwait rw console=tty0 quiet systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256 lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf
 EOF
-    echo "kernel-%{PLATFORM_NAME}: created /boot/efi/extlinux/extlinux.conf (root=$ROOT_SPEC)"
+    echo "kernel-%{PLATFORM_NAME}: created /boot/extlinux/extlinux.conf (root=$ROOT_SPEC)"
 else
     echo "kernel-%{PLATFORM_NAME}: extlinux.conf already present, left unchanged"
 fi
