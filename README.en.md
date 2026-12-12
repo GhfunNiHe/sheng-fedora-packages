@@ -67,4 +67,3 @@ monitor-sensor
 
 The polkit permission rules granting the `wheel` group access to sensors are provided by `sheng-sensors`. `libssc` is still built by this repository and includes the wait-and-retry logic from `wait_for_qmi_service.patch`.
 
-```
