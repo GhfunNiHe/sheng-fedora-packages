@@ -4,12 +4,13 @@
 %global charger_version 0.20
 %global devauth_commit bac03b5bcfefa1467ebad490edd910a6cef8a207
 %global backlight_commit a79b59f0f3772b98c9208c66c5e1ac8feaa8c24d
+%global camera_version 0.1.2
 %global support_services sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service sheng-devauth.service xiaomi-charger-mode.service xiaomi-sheng-thp.service xiaomi-sheng-keyboard-helper-angle.service
 %global support_units mnt-persist.mount %{support_services}
 
 Name:           sheng-device-support
 Version:        1
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
@@ -21,10 +22,12 @@ Source2:        https://github.com/ianchb/sheng_devauth/archive/%{devauth_commit
 Source3:        https://github.com/ianchb/xiaomi-charger-mode/archive/refs/tags/%{charger_version}.tar.gz#/xiaomi-charger-mode-%{charger_version}.tar.gz
 Source4:        https://github.com/ianchb/xiaomi-sheng-thp/archive/refs/tags/v%{thp_version}.tar.gz#/xiaomi-sheng-thp-v%{thp_version}.tar.gz
 Source5:        https://github.com/slhssb/xiaomi-sheng-keyboard-backlight/archive/%{backlight_commit}.tar.gz#/xiaomi-sheng-keyboard-backlight-%{backlight_commit}.tar.gz
+Source6:        https://github.com/mumuxiao722/sheng-camera/archive/refs/tags/v%{camera_version}.tar.gz#/sheng-camera-%{camera_version}.tar.gz
 # https://github.com/mumuxiao722/fedora-sheng/blob/main/0001-keyboard-backlight-udev.patch
 Patch0:         0001-keyboard-backlight-udev.patch
 Patch1:         0002-keyboard-backlight-fedora-paths.patch
 BuildRequires:  gcc gcc-c++ make pkgconfig(glib-2.0) libssc
+BuildRequires:  pkgconfig(gstreamer-1.0) pkgconfig(gstreamer-app-1.0) pkgconfig(gstreamer-video-1.0)
 BuildRequires:  systemd-rpm-macros
 Requires:       systemd
 Requires:       xiaomi-sheng-firmware
@@ -34,6 +37,10 @@ Requires:       acl
 Requires:       sheng-sensors
 Requires:       xiaomi-sheng-fingerprint
 Requires:       libssc glib2 python3 python3-gobject sudo pulseaudio-utils
+Requires:       libcamera-gstreamer
+Requires:       gstreamer1-plugins-base gstreamer1-plugins-good
+# v4l2loopback is built into kernel-sm8550 (#7), not a separate kmod.
+Requires:       kernel-sm8550 >= 7.3.4-5
 Recommends:     xiaomi-mipps-auth
 Provides:       sheng-fedora-configs = %{version}-%{release}
 Obsoletes:      sheng-fedora-configs < 1-7
@@ -51,11 +58,11 @@ Obsoletes:      xiaomi-sheng-keyboard-helper < %{keyboard_version}-4
 %description
 System configuration, keyboard authentication, fold-angle input control,
 microphone mute indication, keyboard backlight control and GNOME brightness
-synchronization, charger-mode boot handling, and touchscreen processing for
-Xiaomi Pad 6S Pro (sheng).
+synchronization, charger-mode boot handling, touchscreen processing and the
+libcamera to v4l2loopback camera bridge for Xiaomi Pad 6S Pro (sheng).
 
 %prep
-%setup -q -a 1 -a 2 -a 3 -a 4 -a 5
+%setup -q -a 1 -a 2 -a 3 -a 4 -a 5 -a 6
 pushd xiaomi-sheng-keyboard-backlight-%{backlight_commit}
 %patch -P 0 -p1
 %patch -P 1 -p1
@@ -65,6 +72,7 @@ popd
 %make_build -C xiaomi-sheng-keyboard-helper-%{keyboard_version} CC="${CC:-gcc}"
 %make_build -C sheng_devauth-%{devauth_commit} CC="${CC:-gcc}"
 %make_build -C xiaomi-sheng-thp-%{thp_version} CXX="${CXX:-g++}"
+%make_build -C sheng-camera-%{camera_version} CFLAGS="%{optflags}"
 
 %install
 mkdir -p %{buildroot}%{_prefix}
@@ -101,6 +109,21 @@ install -Dm644 kbd-backlight-sync.conf %{buildroot}%{_sysconfdir}/kbd-backlight-
 install -Dm644 kbd-backlight-sync.service %{buildroot}%{_userunitdir}/kbd-backlight-sync.service
 install -Dm644 90-kbd-backlight.rules %{buildroot}%{_udevrulesdir}/90-kbd-backlight.rules
 popd
+# libcamera -> v4l2loopback bridge (source: mumuxiao722/sheng-camera).
+install -Dm755 sheng-camera-%{camera_version}/sheng-camera \
+    %{buildroot}%{_libexecdir}/sheng-camera
+install -Dm644 sheng-camera-%{camera_version}/udev/72-sheng-camera.rules \
+    %{buildroot}%{_udevrulesdir}/72-sheng-camera.rules
+install -Dm644 sheng-camera-%{camera_version}/systemd/sheng-camera@.service \
+    %{buildroot}%{_unitdir}/sheng-camera@.service
+install -Dm644 sheng-camera-%{camera_version}/modprobe/sheng-camera.conf \
+    %{buildroot}%{_prefix}/lib/modprobe.d/sheng-camera.conf
+install -Dm644 sheng-camera-%{camera_version}/wireplumber/50-sheng-camera.conf \
+    %{buildroot}%{_sysconfdir}/wireplumber/wireplumber.conf.d/50-sheng-camera.conf
+install -Dm644 sheng-camera-%{camera_version}/README.md \
+    %{buildroot}%{_docdir}/%{name}/sheng-camera-%{camera_version}/README.md
+install -Dm644 sheng-camera-%{camera_version}/LICENSE \
+    %{buildroot}%{_licensedir}/%{name}/sheng-camera/LICENSE
 install -d -m0755 %{buildroot}%{_localstatedir}/lib/kbd-backlight
 # Keep component documentation and licenses separate to preserve their names.
 for component in xiaomi-sheng-keyboard-helper-%{keyboard_version} \
@@ -169,6 +192,11 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 %{_udevrulesdir}/90-xiaomi-sheng-keyboard-helper.rules
 %{_udevrulesdir}/90-kbd-backlight.rules
 %{_udevrulesdir}/90-sheng-internal-storage.rules
+%{_libexecdir}/sheng-camera
+%{_udevrulesdir}/72-sheng-camera.rules
+%{_unitdir}/sheng-camera@.service
+%{_prefix}/lib/modprobe.d/sheng-camera.conf
+%{_sysconfdir}/wireplumber/wireplumber.conf.d/50-sheng-camera.conf
 %config(noreplace) %{_sysconfdir}/kbd-backlight-sync.conf
 %dir %{_localstatedir}/lib/kbd-backlight
 %ghost %{_localstatedir}/lib/kbd-backlight/brightness
@@ -234,6 +262,11 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-10
+- Integrate the sheng-camera libcamera to v4l2loopback bridge, which
+  replaces the standalone sheng-camera package (sheng-fedora-packages#13).
+- Require kernel-sm8550 >= 7.3.4-5 for the in-kernel v4l2loopback module.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-9
 - Hide non-Linux partitions on the internal UFS from udisks clients such as
   GNOME Files and Shell.

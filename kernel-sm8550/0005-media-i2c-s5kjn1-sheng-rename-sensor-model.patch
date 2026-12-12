@@ -1,0 +1,32 @@
+From be118c2a56ef7c57ddc5a54b9c89d5ddc2ca0a04 Mon Sep 17 00:00:00 2001
+From: mumuxiao722 <zy349931@163.com>
+Date: Sat, 12 Dec 2026 22:56:35 +0800
+Subject: [PATCH] media: i2c: s5kjn1-sheng: name the sensor s5kjn1-sheng
+
+The sheng variant keeps the analogue gain in raw register units (1/32
+steps, 32 = 1x), unlike the upstream s5kjn1 driver which exposes the
+real gain (1..64).  libcamera selects its CameraSensorHelper by the
+media entity name, so both drivers currently map to "s5kjn1" and one
+helper cannot be correct for both.
+
+Name the sheng sensor "s5kjn1-sheng" so libcamera can apply the gain
+model that matches each driver.
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ drivers/media/i2c/s5kjn1-sheng.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/s5kjn1-sheng.c b/drivers/media/i2c/s5kjn1-sheng.c
+index 0982d9b777d9..0a0c24a3903c 100644
+--- a/drivers/media/i2c/s5kjn1-sheng.c
++++ b/drivers/media/i2c/s5kjn1-sheng.c
+@@ -2045,7 +2045,7 @@ MODULE_DEVICE_TABLE(of, s5kjn1_of_match);
+ 
+ static struct i2c_driver s5kjn1_i2c_driver = {
+ 	.driver = {
+-		.name = "s5kjn1",
++		.name = "s5kjn1-sheng",
+ 		.pm = &s5kjn1_pm_ops,
+ 		.of_match_table = s5kjn1_of_match,
+ 	},
