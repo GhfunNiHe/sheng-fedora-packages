@@ -24,6 +24,7 @@ Source4:         99-sheng-generic.conf
 Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
 Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
+Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -51,7 +52,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -p1 -F0
 
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
