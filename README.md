@@ -1,3 +1,5 @@
+### [English](README.en.md)
+
 ## 构建和下载
 
 | Fedora | 普通 RPM 工作流 | 内核工作流 |
