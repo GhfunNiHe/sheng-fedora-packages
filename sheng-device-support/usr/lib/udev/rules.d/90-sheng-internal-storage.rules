@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+# Hide every partition on sheng's internal UFS that is not a Linux filesystem
+# partition from udisks clients (GNOME Files, Shell): Android, firmware,
+# persist and modem volumes are not offered for mounting.  Only the GPT type
+# GUID decides, not labels or this unit's partition GUIDs.  Runs after
+# 60-persistent-storage.rules, which imports ID_PART_ENTRY_TYPE.
+#
+# The internal UFS is the platform device bound to ufshcd-qcom (on sm8550
+# mainline it is 1d84000.ufs; ABL's androidboot.bootdevice name
+# 1d84000.ufshc does not exist in Linux).  On sheng that driver binds only
+# the internal UFS host; USB disks sit below the dwc3 controller and never
+# match.
+#
+# Whole-disk nodes are left alone: each LUN carries a GPT and no filesystem,
+# so udisks offers no volume for it, and UDISKS_IGNORE would not change the
+# Drive objects that GNOME's About page sums (the internal total stays the
+# whole UFS size).  GNOME Disks ignores these hints; modifying an internal
+# disk there still needs administrator authentication.
+ACTION=="remove", GOTO="sheng_internal_storage_end"
+SUBSYSTEM!="block", GOTO="sheng_internal_storage_end"
+KERNEL!="sd*", GOTO="sheng_internal_storage_end"
+ENV{DEVTYPE}!="partition", GOTO="sheng_internal_storage_end"
+ENV{ID_PART_ENTRY_TYPE}=="0fc63daf-8483-4772-8e79-3d69d8477de4", GOTO="sheng_internal_storage_end"
+SUBSYSTEMS=="platform", DRIVERS=="ufshcd-qcom", ENV{UDISKS_IGNORE}="1"
+LABEL="sheng_internal_storage_end"

@@ -7,8 +7,8 @@ on:
         description: Package directory to build
         required: true
         type: string
-      libssc_result:
-        description: Result of the prerequisite libssc COPR build
+      libcamera_result:
+        description: Result of the prerequisite libcamera COPR build
         required: false
         default: success
         type: string
@@ -35,12 +35,12 @@ jobs:
     steps:
       - name: Check package dependency
         env:
-          LIBSSC_RESULT: ${{ inputs.libssc_result }}
+          LIBCAMERA_RESULT: ${{ inputs.libcamera_result }}
         run: |
           case "$PACKAGE" in
-              xiaomi-sheng-thp|xiaomi-sheng-keyboard-helper)
-                  if [ "$LIBSSC_RESULT" != success ]; then
-                      echo "Cannot build $PACKAGE: libssc did not succeed for all three Fedora targets. Retry after fixing the libssc build." >&2
+              pipewire-plugin-libcamera)
+                  if [ "$LIBCAMERA_RESULT" != success ]; then
+                      echo "Cannot build $PACKAGE: libcamera did not succeed for all three Fedora targets. Retry after fixing the libcamera build." >&2
                       exit 1
                   fi
                   ;;

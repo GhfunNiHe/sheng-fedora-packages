@@ -9,21 +9,17 @@ on:
       - '.github/workflows/copr-build.yml'
       - '.github/workflows/copr-package.yml'
       - '.copr/**'
-      - 'scripts/mkbootimg'
       - 'alsa-xiaomi-sheng/**'
       - 'kernel-sm8550/**'
-      - 'libssc/**'
+      - 'libcamera/**'
+      - 'pipewire-plugin-libcamera/**'
       - 'libva-v4l2-iris/**'
-      - 'sheng-devauth/**'
       - 'sheng-device-support/**'
       - 'sheng-sensors/**'
-      - 'xiaomi-charger-mode/**'
       - 'xiaomi-mipps-auth/**'
       - 'xiaomi-pen-status/**'
       - 'xiaomi-sheng-fingerprint/**'
       - 'xiaomi-sheng-firmware/**'
-      - 'xiaomi-sheng-keyboard-helper/**'
-      - 'xiaomi-sheng-thp/**'
   workflow_dispatch:
 
 permissions:
@@ -35,16 +31,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  libssc:
-    name: Build libssc
+  libcamera:
+    name: Build libcamera
     uses: ./.github/workflows/copr-package.yml
     with:
-      package: libssc
+      package: libcamera
     secrets: inherit
 
   packages:
     name: Build ${{ matrix.package }}
-    needs: libssc
+    needs: libcamera
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
@@ -53,20 +49,17 @@ jobs:
         package:
           - alsa-xiaomi-sheng
           - libva-v4l2-iris
-          - sheng-devauth
+          - pipewire-plugin-libcamera
           - sheng-device-support
           - sheng-sensors
-          - xiaomi-charger-mode
           - xiaomi-mipps-auth
           - xiaomi-pen-status
           - xiaomi-sheng-fingerprint
           - xiaomi-sheng-firmware
-          - xiaomi-sheng-keyboard-helper
-          - xiaomi-sheng-thp
     uses: ./.github/workflows/copr-package.yml
     with:
       package: ${{ matrix.package }}
-      libssc_result: ${{ needs.libssc.result }}
+      libcamera_result: ${{ needs.libcamera.result }}
     secrets: inherit
 
   kernel:

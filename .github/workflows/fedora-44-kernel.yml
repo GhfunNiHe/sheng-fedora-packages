@@ -8,7 +8,6 @@ on:
       - 'scripts/ci/build-kernel.sh'
       - 'scripts/ci/publish-release.sh'
       - 'kernel-sm8550/**'
-      - 'scripts/mkbootimg'
   pull_request:
     branches: [main]
     paths:
@@ -16,7 +15,6 @@ on:
       - 'scripts/ci/build-kernel.sh'
       - 'scripts/ci/publish-release.sh'
       - 'kernel-sm8550/**'
-      - 'scripts/mkbootimg'
   workflow_dispatch:
 
 permissions:

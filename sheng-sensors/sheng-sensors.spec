@@ -2,7 +2,7 @@
 
 Name:           sheng-sensors
 Version:        20240917
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Sensor configuration files for Xiaomi Pad 6S Pro (sheng)
 License:        Unknown
 URL:            https://github.com/ianchb/sm8550-mainline
@@ -68,10 +68,12 @@ fi
 %systemd_postun_with_restart adsprpcd-sensorspd.service
 
 %changelog
-* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 20240917-4
-- Take over the sensor access polkit rule from iio-sensor-proxy-ssc, which
-  is replaced by the SSC-enabled iio-sensor-proxy from pocketblue/common.
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 20240917-5
 - Require polkit to evaluate the sensor access rule.
+
+* Mon Nov 30 2026 Sheng Packaging <packaging@sheng.local> - 20240917-4
+- Take over 49-iio-sensor-proxy.rules from the removed iio-sensor-proxy-ssc
+  package, keeping the polkit rule next to the rest of the sensor config.
 
 * Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 20240917-3
 - License: Proprietary -> Unknown. "Proprietary" is not a valid SPDX tag and
