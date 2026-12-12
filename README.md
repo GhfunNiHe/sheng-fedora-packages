@@ -12,7 +12,7 @@ SRPM 可从对应 Actions 运行的 source packages artifact 下载。手动运�
 
 `sheng-device-support` 合并并替代 `sheng-fedora-configs`、`sheng-devauth`、`xiaomi-sheng-keyboard-helper`、`xiaomi-charger-mode` 和 `xiaomi-sheng-thp`，这些组件不再单独打包。
 
-Fedora Copr: https://copr.fedorainfracloud.org/coprs/a0d8c926/sheng-fedora-packages/
+Fedora Copr: [a0d8c926/sheng-fedora-packages](https://copr.fedorainfracloud.org/coprs/a0d8c926/sheng-fedora-packages/)
 
 添加方式:
 ```bash
