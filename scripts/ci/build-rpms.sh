@@ -10,16 +10,17 @@ export CXX="${CXX:-ccache g++}"
 export CCACHE_DIR="${CCACHE_DIR:-$HOME/.ccache}"
 
 dnf install -y rpmdevtools dnf5-plugins systemd-rpm-macros ccache git-core
+dnf install -y --nogpgcheck \
+    --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
+    terra-release
 mkdir -p "$rpmbuild_root"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,out} "$CCACHE_DIR"
 
-# Discover package specs from the checkout, placing libssc before its
-# consumers. Kernel sources and dependencies belong to build-kernel.sh.
+# Kernel sources and dependencies belong to build-kernel.sh.
 shopt -s nullglob
 specs=()
 for spec in */*.spec; do
     case "$spec" in
         kernel-sm8550/*) continue ;;
-        libssc/*) specs=("$spec" "${specs[@]}") ;;
         *) specs+=("$spec") ;;
     esac
 done
@@ -63,13 +64,6 @@ for spec in "${specs[@]}"; do
     while IFS= read -r package_rpm; do
         install -m 0644 "$package_rpm" "$rpmbuild_root/out/"
     done <<< "$package_rpms"
-
-    if [[ "$spec" == libssc/* ]]; then
-        # Install our patched library before dnf resolves the helper build
-        # dependencies; external libssc packages do not contain this patch.
-        mapfile -t libssc_rpms <<< "$package_rpms"
-        dnf install -y "${libssc_rpms[@]}"
-    fi
 
     if [[ "$spec" == libcamera/* ]]; then
         # Later specs (the PipeWire SPA plugin) must build against our

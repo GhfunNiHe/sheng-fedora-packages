@@ -12,9 +12,8 @@ dnf install -y rpmdevtools dnf5-plugins git-core ccache
 mkdir -p "$rpmbuild_root"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,out} "$CCACHE_DIR"
 
 spectool -g -C "$rpmbuild_root/SOURCES" "$spec"
-install -m 0755 scripts/mkbootimg "$rpmbuild_root/SOURCES/"
 install -m 0644 kernel-sm8550/extra-sm8550.config \
-    kernel-sm8550/99-sheng-generic.conf kernel-sm8550/*.patch \
+    kernel-sm8550/*.patch \
     "$rpmbuild_root/SOURCES/"
 
 dnf builddep -y "$spec"
@@ -26,7 +25,6 @@ package_rpms=$(rpmspec -q --rpms \
 while IFS= read -r package_rpm; do
     install -m 0644 "$package_rpm" "$rpmbuild_root/out/"
 done <<< "$package_rpms"
-install -m 0644 "$rpmbuild_root"/BUILD/boot_*.img "$rpmbuild_root/out/"
 
 kernel_release=$(cat "$rpmbuild_root/BUILD/kernel-version")
 printf 'Kernel release: %s\n' "$kernel_release"

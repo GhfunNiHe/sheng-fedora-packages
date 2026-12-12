@@ -16,6 +16,7 @@ case "$tag" in fedora-44-rpm|fedora-45-rpm|fedora-rawhide-rpm) ;; *) exit 1 ;; e
 case "$component" in rpm|kernel) ;; *) exit 1 ;; esac
 
 component_asset() {
+    # Include legacy boot images so the cleanup removes them from releases.
     case "$component:$1" in
         rpm:kernel-*|*:*.src.rpm) return 1 ;;
         rpm:*.rpm|kernel:kernel-*.rpm|kernel:boot_*.img) return 0 ;;
@@ -41,7 +42,7 @@ release=$(gh release view "$tag" --repo "$repo" --json assets,body 2>/dev/null) 
     [[ $version != rawhide ]] || flags+=(--prerelease)
     gh release create "$tag" --repo "$repo" --target "$sha" \
         --title "Fedora $version RPMs" --latest=false \
-        --notes "Rolling archive of Fedora $version device packages and kernel images." "${flags[@]}"
+        --notes "Rolling archive of Fedora $version device and kernel packages." "${flags[@]}"
     release=$(gh release view "$tag" --repo "$repo" --json assets,body)
 }
 
@@ -83,7 +84,7 @@ fi
 record=$(jq -cn --arg sha "$sha" --argjson run "$run_id" --argjson attempt "$attempt" \
     '{sha: $sha, run_id: $run, run_attempt: $attempt}')
 heading='RPM packages'
-[[ $component != kernel ]] || heading='Kernel and boot images'
+[[ $component != kernel ]] || heading='Kernel packages'
 section=$(cat <<EOF
 <!-- sheng-ci:$component:start $record -->
 ### $heading

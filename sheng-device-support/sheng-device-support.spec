@@ -10,7 +10,7 @@
 
 Name:           sheng-device-support
 Version:        1
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
@@ -26,7 +26,7 @@ Source6:        https://github.com/mumuxiao722/sheng-camera/archive/refs/tags/v%
 # https://github.com/mumuxiao722/fedora-sheng/blob/main/0001-keyboard-backlight-udev.patch
 Patch0:         0001-keyboard-backlight-udev.patch
 Patch1:         0002-keyboard-backlight-fedora-paths.patch
-BuildRequires:  gcc gcc-c++ make pkgconfig(glib-2.0) libssc
+BuildRequires:  gcc gcc-c++ make pkgconfig(glib-2.0) libssc-devel
 BuildRequires:  pkgconfig(gstreamer-1.0) pkgconfig(gstreamer-app-1.0) pkgconfig(gstreamer-video-1.0)
 BuildRequires:  systemd-rpm-macros
 Requires:       systemd
@@ -267,6 +267,9 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-12
+- Build the consolidated device helpers against libssc-devel from Terra.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-11
 - Allow the session to read the fold-angle helper journal: kbd-backlight-sync
   calls sudo journalctl, which failed every few seconds because the image

@@ -10,18 +10,16 @@
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         5.%{DEVICE_NAME}%{?dist}
+Release:         6.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
-Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
+Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
 License:         GPL-2.0-only
 URL:             https://github.com/ianchb/sm8550-mainline
 
 Source0:         %{url}/archive/%{KERNEL_TAG}.tar.gz
 Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{KERNEL_VER}/sm8550.config
-Source2:         scripts/mkbootimg
-Source3:         extra-sm8550.config
-Source4:         99-sheng-generic.conf
+Source2:         extra-sm8550.config
 Source5:         https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v%{V4L2LOOPBACK_VER}.tar.gz#/v4l2loopback-%{V4L2LOOPBACK_VER}.tar.gz
 Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
@@ -35,11 +33,14 @@ Provides:        kernel               = %{version}-%{release}
 Provides:        kernel-core          = %{version}-%{release}
 Provides:        kernel-modules       = %{version}-%{release}
 Provides:        kernel-modules-core  = %{version}-%{release}
-Requires:        dracut
 
 %description
-Mainline kernel for %{PLATFORM_NAME}, packaged for Fedora systems. Built
-from a source archive with the commit hash resolved from the upstream tag
+Mainline kernel for %{PLATFORM_NAME}, packaged for the sheng device booted via
+U-Boot. U-Boot's sysboot reads /boot/extlinux/extlinux.conf from the root
+filesystem and loads the uncompressed arm64 Image from /boot/sheng/vmlinuz
+with booti. Kernel updates are delivered by dnf without re-flashing a boot
+image. Built from a source archive with the commit hash resolved from the
+upstream tag
 (e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXXXX).
 
 %package devel
@@ -72,7 +73,7 @@ sed -i '/^CONFIG_LOCALVERSION=/d' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/CONFIG_LOCALVERSION_AUTO=n/' .config
 
 # Append extra config, then normalize it with olddefconfig.
-cat %{SOURCE3} >> .config
+cat %{SOURCE2} >> .config
 
 %build
 LOCALVERSION_FULL=$(cat .lkv_suffix)
@@ -85,7 +86,7 @@ mkdir -p "$CCACHE_DIR"
 
 make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" olddefconfig
 make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" \
-    -j%{?_smp_build_ncpus} Image Image.gz modules dtbs
+    -j%{?_smp_build_ncpus} Image modules dtbs
 
 # Build v4l2loopback against the kernel tree just built, with the same
 # toolchain (the kernel is LLVM/Clang) and the same LOCALVERSION so the
@@ -118,14 +119,9 @@ install -Dm644 %{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER}/v4l2loopback.ko \
     %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
 zstd -q --rm %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
 
-# 2. Install kernel image, System.map, and config to /boot. These are
-#    versioned so multiple kernel versions can coexist; booting happens via
-#    the flashed boot.img, not these /boot files.
-install -Dm644 arch/arm64/boot/Image     %{buildroot}/boot/Image-${KERNEL_RELEASE}
-install -Dm644 arch/arm64/boot/Image     %{buildroot}/boot/vmlinuz-${KERNEL_RELEASE}
-install -Dm644 arch/arm64/boot/Image.gz  %{buildroot}/boot/Image.gz-${KERNEL_RELEASE}
-install -Dm644 System.map                %{buildroot}/boot/System.map-${KERNEL_RELEASE}
-install -Dm644 .config                   %{buildroot}/boot/config-${KERNEL_RELEASE}
+# 2. Install the uncompressed arm64 Image. %%posttrans copies it to
+#    /boot/sheng/vmlinuz for U-Boot; duplicate images are not shipped.
+install -Dm644 arch/arm64/boot/Image %{buildroot}/boot/vmlinuz-${KERNEL_RELEASE}
 
 # 3. Install device tree
 install -Dm644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb \
@@ -151,100 +147,73 @@ done
 cp -a arch/arm64/include "${DEVELROOT}/arch/arm64/"
 cp -a include scripts "${DEVELROOT}/"
 
-# 4. Generate boot.img (Debian-style: outside of kernel tree, image.gz + dtb first)
-cat arch/arm64/boot/Image.gz \
-    arch/arm64/boot/dts/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb \
-    > Image.gz-dtb_%{DEVICE_NAME}
-install -Dm644 Image.gz-dtb_%{DEVICE_NAME} \
-    %{buildroot}/boot/Image.gz-dtb_%{DEVICE_NAME}-${KERNEL_RELEASE}
-mv Image.gz-dtb_%{DEVICE_NAME} zImage_%{DEVICE_NAME}
-
-chmod +x %{SOURCE2}
-%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
-    --cmdline "root=PARTLABEL=linux rootwait rw" \
-    --base 0x00000000 --kernel_offset 0x00008000 \
-    --tags_offset 0x01e00000 --pagesize 4096 --id \
-    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_dualboot.img
-%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
-    --cmdline "root=PARTLABEL=userdata rootwait rw" \
-    --base 0x00000000 --kernel_offset 0x00008000 \
-    --tags_offset 0x01e00000 --pagesize 4096 --id \
-    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_singleboot.img
-
-# Plymouth variants: same kernel and dtb, with the graphical boot cmdline.
-%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
-    --cmdline "root=PARTLABEL=linux rootwait rw quiet splash plymouth.ignore-serial-consoles fbcon=map:1" \
-    --base 0x00000000 --kernel_offset 0x00008000 \
-    --tags_offset 0x01e00000 --pagesize 4096 --id \
-    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_dualboot_plymouth.img
-%{SOURCE2} --kernel zImage_%{DEVICE_NAME} \
-    --cmdline "root=PARTLABEL=userdata rootwait rw quiet splash plymouth.ignore-serial-consoles fbcon=map:1" \
-    --base 0x00000000 --kernel_offset 0x00008000 \
-    --tags_offset 0x01e00000 --pagesize 4096 --id \
-    -o %{_topdir}/BUILD/boot_%{DEVICE_NAME}_singleboot_plymouth.img
-
-# Install the initramfs configuration consumed by %posttrans.
-install -Dm644 %{SOURCE4} %{buildroot}%{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
-
 %files
 %license COPYING
-/boot/Image-*
-/boot/Image.gz-*
-/boot/Image.gz-dtb_%{DEVICE_NAME}-*
 /boot/sm8550-xiaomi-%{DEVICE_NAME}-*.dtb
 /boot/vmlinuz-*
-/boot/System.map-*
-/boot/config-*
 /usr/lib/modules/*
-%config(noreplace) %{_sysconfdir}/dracut.conf.d/99-sheng-generic.conf
 
 %files devel
 %{_usrsrc}/kernels/*
 
-%pre
-# Clean up old kernel files from previous version on upgrade
-if [ -f /usr/lib/modules/.kernel-version ]; then
-    OLD_KVER=$(cat /usr/lib/modules/.kernel-version)
-    if [ -n "$OLD_KVER" ]; then
-        rm -rf "/usr/lib/modules/$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/System.map-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/config-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/vmlinuz-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/initramfs-$OLD_KVER.img" 2>/dev/null || :
-        rm -f "/boot/efi/EFI/fedora/fedora-$OLD_KVER.efi" 2>/dev/null || :
-        rm -f "/boot/Image-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/Image.gz-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/Image.gz-dtb_%{DEVICE_NAME}-$OLD_KVER" 2>/dev/null || :
-        rm -f "/boot/sm8550-xiaomi-%{DEVICE_NAME}-$OLD_KVER.dtb" 2>/dev/null || :
-    fi
-fi
-
 %posttrans
 set -e
 
-# Determine the newly installed kernel version from the modules directory.
-# %pre removed the previous kernel's modules, so the newest (and only) left
-# is this package's own. .kernel-version is intentionally not in %files so
-# multiple kernel versions do not claim the same file.
+# Resolve the newly installed kernel release: the modules directory this
+# package just wrote under /usr/lib/modules is the newest one.
 KERNEL_RELEASE=$(ls -dt /usr/lib/modules/*/ 2>/dev/null | head -1 | sed 's#/$##; s#.*/##')
 if [ -z "$KERNEL_RELEASE" ]; then
     echo "CRITICAL: no kernel modules directory found" >&2
     exit 1
 fi
-echo "${KERNEL_RELEASE}" > /usr/lib/modules/.kernel-version
+echo "kernel-%{PLATFORM_NAME}: configuring U-Boot boot for ${KERNEL_RELEASE}"
 
-# 1. Build module dependencies for the new kernel
+# 1. Module dependency database. ext4/UFS are built in, so the kernel mounts
+#    root directly and no initramfs is generated (no-initramfs direct boot).
 depmod -a "${KERNEL_RELEASE}"
 
-INITRD_PATH="/boot/initramfs-${KERNEL_RELEASE}.img"
-dracut --kver "${KERNEL_RELEASE}" --force
-if [ ! -f "${INITRD_PATH}" ]; then
-    echo "CRITICAL: dracut failed to generate initramfs at ${INITRD_PATH}" >&2
-    exit 1
+# 2. Keep version-less copies under /boot/sheng so extlinux never has to
+#    change when the kernel version changes.
+mkdir -p /boot/sheng
+cp -f "/boot/vmlinuz-${KERNEL_RELEASE}" /boot/sheng/vmlinuz
+cp -f "/boot/sm8550-xiaomi-%{DEVICE_NAME}-${KERNEL_RELEASE}.dtb" \
+    /boot/sheng/sheng.dtb
+sync
+
+# 3. extlinux.conf is written only when absent: an upgrade must never clobber
+#    a boot entry the user may have hand-tuned. root= is taken verbatim from
+#    the "/" entry of /etc/fstab; PARTLABEL=/UUID=/LABEL=/dev/... are all
+#    valid kernel root= values, with a fallback to the established default.
+if [ ! -f /boot/extlinux/extlinux.conf ]; then
+    mkdir -p /boot/extlinux
+    ROOT_SPEC=$(awk '!/^[[:space:]]*#/ && $2 == "/" { print $1; exit }' /etc/fstab 2>/dev/null || true)
+    if [ -z "$ROOT_SPEC" ]; then
+        ROOT_SPEC="PARTLABEL=linux"
+        echo "kernel-%{PLATFORM_NAME}: no root entry in /etc/fstab, falling back to root=$ROOT_SPEC" >&2
+    fi
+
+    cat > /boot/extlinux/extlinux.conf <<EOF
+timeout 3
+default sheng
+
+label sheng
+	menu label Fedora (sheng)
+	kernel ../sheng/vmlinuz
+	fdt ../sheng/sheng.dtb
+	append root=$ROOT_SPEC rootwait rw console=tty0 systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256
+EOF
+    echo "kernel-%{PLATFORM_NAME}: created /boot/extlinux/extlinux.conf (root=$ROOT_SPEC)"
+else
+    echo "kernel-%{PLATFORM_NAME}: extlinux.conf already present, left unchanged"
 fi
-echo "Initramfs generated at ${INITRD_PATH}"
+
+echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-6.sheng
+- Merge the U-Boot rootfs extlinux boot flow with v4l2loopback, the
+  kernel-devel subpackage and the sheng camera sensor patch.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-5.sheng
 - Build v4l2loopback against this kernel and ship it in extra/, so the
   camera bridge no longer needs an akmod or a separate kmod package.
@@ -258,11 +227,19 @@ echo "Initramfs generated at ${INITRD_PATH}"
 - Preserve timestamps on error buffers with Xilin Wu's Iris patch.
 
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-2.sheng
+- Update to upstream 7.3.4 while retaining the U-Boot boot flow.
 - Keep the Netfilter module overrides and drop the local zswap overrides.
 
-* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-1.sheng
-- Update to upstream 7.3.4.
-- Keep the standalone initramfs without assembling a UKI.
+* Sun Oct 25 2026 Sheng Packaging <packaging@sheng.local> - 7.3.0-1.sheng
+- Rebase to 7.3.0
+- Switch to the U-Boot boot flow: drop the Android boot.img and UEFI UKI
+  generation (mkbootimg, ukify.conf, 99-sheng-generic.conf, dracut/ukify
+  dependencies and the whole %pre cleanup) and sync vmlinuz + DTB to the ESP
+  with an extlinux.conf that U-Boot's sysboot reads (no-initramfs direct boot)
+- Ship only vmlinuz + DTB in /boot (drop the duplicate Image-*, the unused
+  Image.gz-* and the debugging System.map-*/config-*)
+- Keep only the current kernel on the ESP: no vmlinuz.prev fallback and no
+  extra extlinux menu entry
 
 * Sun Oct 18 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-5.sheng
 - Drop the optional sheng DTS patch logic and its patch file
