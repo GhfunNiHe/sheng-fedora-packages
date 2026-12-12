@@ -10,17 +10,15 @@ export CXX="${CXX:-ccache g++}"
 export CCACHE_DIR="${CCACHE_DIR:-$HOME/.ccache}"
 
 dnf install -y rpmdevtools dnf5-plugins systemd-rpm-macros ccache git-core
-dnf install -y --nogpgcheck \
-    --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' \
-    terra-release
 mkdir -p "$rpmbuild_root"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS,out} "$CCACHE_DIR"
 
 # Kernel sources and dependencies belong to build-kernel.sh.
 shopt -s nullglob
-specs=()
+# Build and install libssc before the device helpers that use its headers.
+specs=(libssc/libssc.spec)
 for spec in */*.spec; do
     case "$spec" in
-        kernel-sm8550/*) continue ;;
+        kernel-sm8550/*|libssc/*) continue ;;
         *) specs+=("$spec") ;;
     esac
 done
@@ -65,7 +63,10 @@ for spec in "${specs[@]}"; do
         install -m 0644 "$package_rpm" "$rpmbuild_root/out/"
     done <<< "$package_rpms"
 
-    if [[ "$spec" == libcamera/* ]]; then
+    if [[ "$spec" == libssc/* ]]; then
+        mapfile -t libssc_rpms <<< "$package_rpms"
+        dnf install -y "${libssc_rpms[@]}"
+    elif [[ "$spec" == libcamera/* ]]; then
         # Later specs (the PipeWire SPA plugin) must build against our
         # libcamera 0.8 with the sheng helpers, not Fedora 44/45's 0.7.2.
         libcamera_rpms=()

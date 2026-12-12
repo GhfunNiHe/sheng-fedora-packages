@@ -1,0 +1,79 @@
+name: Copr Build
+
+# Build every package from a main push or a manually selected commit.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/copr-build.yml'
+      - '.github/workflows/copr-package.yml'
+      - '.copr/**'
+      - 'alsa-xiaomi-sheng/**'
+      - 'kernel-sm8550/**'
+      - 'libcamera/**'
+      - 'libssc/**'
+      - 'pipewire-plugin-libcamera/**'
+      - 'libva-v4l2-iris/**'
+      - 'sheng-device-support/**'
+      - 'sheng-sensors/**'
+      - 'xiaomi-mipps-auth/**'
+      - 'xiaomi-pen-status/**'
+      - 'xiaomi-sheng-fingerprint/**'
+      - 'xiaomi-sheng-firmware/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Builds from main and manual runs target the same COPR project.
+concurrency:
+  group: copr-${{ vars.COPR_PROJECT || 'sheng_fedora_packages' }}
+  cancel-in-progress: false
+
+jobs:
+  libssc:
+    name: Build libssc
+    uses: ./.github/workflows/copr-package.yml
+    with:
+      package: libssc
+    secrets: inherit
+
+  libcamera:
+    name: Build libcamera
+    uses: ./.github/workflows/copr-package.yml
+    with:
+      package: libcamera
+    secrets: inherit
+
+  packages:
+    name: Build ${{ matrix.package }}
+    needs: [libcamera, libssc]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        package:
+          - alsa-xiaomi-sheng
+          - libva-v4l2-iris
+          - pipewire-plugin-libcamera
+          - sheng-device-support
+          - sheng-sensors
+          - xiaomi-mipps-auth
+          - xiaomi-pen-status
+          - xiaomi-sheng-fingerprint
+          - xiaomi-sheng-firmware
+    uses: ./.github/workflows/copr-package.yml
+    with:
+      package: ${{ matrix.package }}
+      libcamera_result: ${{ needs.libcamera.result }}
+      libssc_result: ${{ needs.libssc.result }}
+    secrets: inherit
+
+  kernel:
+    name: Build kernel
+    uses: ./.github/workflows/copr-package.yml
+    with:
+      package: kernel-sm8550
+    secrets: inherit

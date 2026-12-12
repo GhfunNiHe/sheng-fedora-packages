@@ -5,14 +5,14 @@
 
 Name:           xiaomi-sheng-fingerprint
 Version:        %{version_local}
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        FPC1553 fingerprint sensor support for Xiaomi Pad 6S Pro
 License:        Apache-2.0 AND LGPL-2.1-or-later AND GPL-2.0-or-later
 URL:            https://github.com/ianchb/xiaomi-sheng-fingerprint
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-v%{version}.tar.gz
 Source1:        https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v1.94.10/libfprint-v1.94.10.tar.gz#/libfprint-src.tar.xz
 ExclusiveArch:  aarch64
-BuildRequires:  gcc meson ninja-build patchelf curl
+BuildRequires:  gcc gcc-c++ meson ninja-build patchelf curl
 BuildRequires:  glib2-devel libusb1-devel nss-devel libgusb-devel
 BuildRequires:  libgudev-devel libfprint-devel systemd-rpm-macros
 # The package is only useful together with the daemon that loads it.
@@ -198,6 +198,9 @@ fi
 %systemd_postun_with_restart qteesupplicant.service
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 0.1.4-4
+- Declare the C++ compiler required by the bundled libfprint build
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 0.1.4-3
 - Require fprintd: the package only exists to feed it
 - Create the SONAME links (lib*.so.1) that qteesupplicant dlopen()s
