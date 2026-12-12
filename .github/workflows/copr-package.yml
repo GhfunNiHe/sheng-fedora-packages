@@ -12,6 +12,11 @@ on:
         required: false
         default: success
         type: string
+      libssc_result:
+        description: Result of the prerequisite libssc COPR build
+        required: false
+        default: success
+        type: string
 
 permissions:
   contents: read
@@ -36,8 +41,15 @@ jobs:
       - name: Check package dependency
         env:
           LIBCAMERA_RESULT: ${{ inputs.libcamera_result }}
+          LIBSSC_RESULT: ${{ inputs.libssc_result }}
         run: |
           case "$PACKAGE" in
+              sheng-device-support)
+                  if [ "$LIBSSC_RESULT" != success ]; then
+                      echo "Cannot build $PACKAGE: libssc did not succeed for all three Fedora targets. Retry after fixing the libssc build." >&2
+                      exit 1
+                  fi
+                  ;;
               pipewire-plugin-libcamera)
                   if [ "$LIBCAMERA_RESULT" != success ]; then
                       echo "Cannot build $PACKAGE: libcamera did not succeed for all three Fedora targets. Retry after fixing the libcamera build." >&2

@@ -12,6 +12,7 @@ on:
       - 'alsa-xiaomi-sheng/**'
       - 'kernel-sm8550/**'
       - 'libcamera/**'
+      - 'libssc/**'
       - 'pipewire-plugin-libcamera/**'
       - 'libva-v4l2-iris/**'
       - 'sheng-device-support/**'
@@ -31,6 +32,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  libssc:
+    name: Build libssc
+    uses: ./.github/workflows/copr-package.yml
+    with:
+      package: libssc
+    secrets: inherit
+
   libcamera:
     name: Build libcamera
     uses: ./.github/workflows/copr-package.yml
@@ -40,7 +48,7 @@ jobs:
 
   packages:
     name: Build ${{ matrix.package }}
-    needs: libcamera
+    needs: [libcamera, libssc]
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
@@ -60,6 +68,7 @@ jobs:
     with:
       package: ${{ matrix.package }}
       libcamera_result: ${{ needs.libcamera.result }}
+      libssc_result: ${{ needs.libssc.result }}
     secrets: inherit
 
   kernel:
