@@ -9,10 +9,10 @@
 
 Name:           sheng-device-support
 Version:        1
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
-License:        Apache-2.0 AND BSD-3-Clause AND Unknown
+License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
 URL:            https://github.com/GhfunNiHe/sheng-fedora-packages
 ExclusiveArch:  aarch64
 Source0:        %{name}-%{version}.tar.gz
@@ -138,9 +138,6 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 %{_unitdir}/sheng-audio-init.service
 %{_unitdir}/sheng-suspend-tuning.service
 %{_unitdir}/getty@tty1.service.d/autologin.conf
-# ABL drains the slot retry counter unless qbootctl marks the Linux boot
-# successful; wait for udev to create both boot partition symlinks first.
-%{_unitdir}/qbootctl.service.d/wait-for-partitions.conf
 %{_unitdir}/rmtfs.service.d/10-sheng-no-rproc-sync.conf
 %{_unitdir}/waydroid-container.service.d/99-clean-stop.conf
 %{_prefix}/lib/tmpfiles.d/99-sheng-x11-unix.conf
@@ -171,6 +168,7 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 %{_userunitdir}/kbd-backlight-sync.service
 %{_udevrulesdir}/90-xiaomi-sheng-keyboard-helper.rules
 %{_udevrulesdir}/90-kbd-backlight.rules
+%{_udevrulesdir}/90-sheng-internal-storage.rules
 %config(noreplace) %{_sysconfdir}/kbd-backlight-sync.conf
 %dir %{_localstatedir}/lib/kbd-backlight
 %ghost %{_localstatedir}/lib/kbd-backlight/brightness
@@ -203,6 +201,11 @@ if [ ! -e %{_localstatedir}/lib/kbd-backlight/brightness ] && [ -r /etc/kbd-back
 fi
 %systemd_post %{support_units}
 %systemd_user_post kbd-backlight-sync.service
+# Apply the internal-storage rule to partitions udev enumerated earlier.
+if command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload || :
+    udevadm trigger --subsystem-match=block --action=change || :
+fi
 
 %preun
 %systemd_preun %{support_units}
@@ -231,6 +234,12 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-9
+- Hide non-Linux partitions on the internal UFS from udisks clients such as
+  GNOME Files and Shell.
+- Drop the qbootctl wait-for-partitions drop-in; qbootctl orders the boot
+  partition devices itself.
+
 * Sat Dec 12 2026 Sheng Packaging <packaging@sheng.local> - 1-8
 - Preserve upstream sudo calls and enable the backlight sync user service.
 
