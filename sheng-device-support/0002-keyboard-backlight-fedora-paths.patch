@@ -6,10 +6,9 @@ slhssb/xiaomi-sheng-keyboard-backlight at
 a79b59f0f3772b98c9208c66c5e1ac8feaa8c24d.
 
 Install the command under /usr/bin and service helpers under /usr/libexec.
-Store brightness under /var/lib. Keep sync optional: its noninteractive sudo
-commands require authorization configured by a local administrator. The RPM
-does not grant that authorization or enable sync. Only cache successful
-changes, retry failed writes, and reconnect the journal watcher after it exits.
+Store brightness under /var/lib. Preserve upstream sudo authorization and
+user service activation. Only cache successful changes, retry failed writes,
+and reconnect the journal watcher after it exits.
 
 diff --git a/90-kbd-backlight.rules b/90-kbd-backlight.rules
 --- a/90-kbd-backlight.rules
@@ -20,11 +19,6 @@ diff --git a/90-kbd-backlight.rules b/90-kbd-backlight.rules
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -29,2 +29,2 @@
--- `python3`, `sudo` (passwordless or password)
--- GNOME (for the screen-brightness sync; D-Bus based)
-+- `python3`, `sudo` (for manual control)
-+- GNOME and PyGObject (for the optional screen-brightness sync; D-Bus based)
 @@ -35,3 +35,4 @@
 -sudo install -m 755 kbd-backlight /usr/local/sbin/kbd-backlight
 -sudo install -m 755 kbd-backlight-sync /usr/local/sbin/kbd-backlight-sync
@@ -38,39 +32,9 @@ diff --git a/README.md b/README.md
 -sudo install -m 644 90-kbd-backlight.rules /etc/udev/rules.d/
 +sudo install -m 644 kbd-backlight-sync.service /usr/lib/systemd/user/
 +sudo install -m 644 90-kbd-backlight.rules /usr/lib/udev/rules.d/
-@@ -43 +43,0 @@
--systemctl --user enable --now kbd-backlight-sync
-@@ -47,2 +47,2 @@
--The user service syncs brightness with the screen and turns the backlight off
--when the keyboard is folded.
-+The optional user service syncs brightness with the screen and turns the backlight
-+off when the keyboard is folded. It is disabled by default in the RPM.
-@@ -53,3 +53,3 @@
--kbd-backlight 80      # set brightness (0 = off, 100 = max)
--kbd-backlight 0       # off
--kbd-backlight 100     # max
-+sudo kbd-backlight 80      # set brightness (0 = off, 100 = max)
-+sudo kbd-backlight 0       # off
-+sudo kbd-backlight 100     # max
-@@ -58 +58,17 @@
+@@ -58 +59 @@
 -The value is persisted to `/etc/kbd-backlight`.
-+The value is persisted to `/var/lib/kbd-backlight/brightness`. Run manual commands
-+with `sudo`. The `sheng-device-support` RPM provides manual control and restores
-+the saved brightness when the keyboard is attached.
-+
-+### Optional brightness sync
-+
-+The sync service uses `sudo -n` to run `/usr/bin/kbd-backlight` and read the
-+`xiaomi-sheng-keyboard-helper-angle` system journal through `/usr/bin/journalctl`.
-+A local administrator must configure the required noninteractive command and
-+journal permissions before enabling it. The RPM does not configure this
-+authorization or enable the sync service.
-+
-+After the administrator has configured these permissions, enable the service:
-+
-+```sh
-+systemctl --user enable --now kbd-backlight-sync.service
-+```
++The value is persisted to `/var/lib/kbd-backlight/brightness`.
 diff --git a/kbd-backlight b/kbd-backlight
 --- a/kbd-backlight
 +++ b/kbd-backlight
@@ -86,14 +50,13 @@ diff --git a/kbd-backlight-sync b/kbd-backlight-sync
 @@ -1 +1 @@
 -#!/usr/bin/env python3
 +#!/usr/bin/python3
-@@ -11 +11,2 @@
+@@ -11 +11 @@
 -Run as root (system service); needs DBUS_SESSION_BUS_ADDRESS of the user session.
-+Optional graphical-session service, disabled by the RPM.
-+Its sudo -n commands require authorization configured by the local administrator.
-@@ -30 +31 @@
++Run in the user session with the upstream sudo authorization behavior.
+@@ -30 +30 @@
 -KBD_CMD = "/usr/local/sbin/kbd-backlight"
 +KBD_CMD = "/usr/bin/kbd-backlight"
-@@ -67,7 +68,13 @@
+@@ -67,7 +67,13 @@
 -    try:
 -        if os.geteuid() != 0:
 -            subprocess.run(["sudo", KBD_CMD, str(kbd_value)], capture_output=True)
@@ -103,7 +66,7 @@ diff --git a/kbd-backlight-sync b/kbd-backlight-sync
 -        pass
 +    command = [KBD_CMD, str(kbd_value)]
 +    if os.geteuid() != 0:
-+        command = ["/usr/bin/sudo", "-n"] + command
++        command = ["sudo"] + command
 +    try:
 +        result = subprocess.run(command, capture_output=True, text=True)
 +    except OSError as e:
@@ -114,25 +77,22 @@ diff --git a/kbd-backlight-sync b/kbd-backlight-sync
 +        print(f"cannot set keyboard backlight: {detail}", file=sys.stderr, flush=True)
 +        return False
 +    return True
-@@ -91,0 +99,2 @@
+@@ -91,0 +98,2 @@
 +    if not apply(target):
 +        return
-@@ -95 +103,0 @@
+@@ -95 +102,0 @@
 -    apply(target)
-@@ -129 +137 @@
--            ["sudo", "journalctl", "-u", HELPER_UNIT, "-n", "5", "--no-pager"],
-+            ["/usr/bin/sudo", "-n", "/usr/bin/journalctl", "-u", HELPER_UNIT, "-n", "5", "--no-pager"],
-@@ -141,3 +148,0 @@
+@@ -141,3 +147,0 @@
 -    proc = subprocess.Popen(
 -        ["sudo", "journalctl", "-u", HELPER_UNIT, "-f", "-o", "json", "--no-pager"],
 -        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-@@ -145,5 +149,0 @@
+@@ -145,5 +148,0 @@
 -        line = proc.stdout.readline()
 -        if not line:
 -            proc.wait()
 -            time.sleep(2)
 -            return  # caller restarts
-@@ -151,10 +151,28 @@
+@@ -151,10 +150,28 @@
 -            msg = json.loads(line).get("MESSAGE", "")
 -        except (ValueError, AttributeError):
 -            continue
@@ -144,7 +104,7 @@ diff --git a/kbd-backlight-sync b/kbd-backlight-sync
 -                print(f"fold state: {m.group(2)} (folded={folded})", flush=True)
 -                recompute()
 +            proc = subprocess.Popen(
-+                ["/usr/bin/sudo", "-n", "/usr/bin/journalctl", "-u", HELPER_UNIT,
++                ["sudo", "journalctl", "-u", HELPER_UNIT,
 +                 "-f", "-o", "json", "--no-pager"],
 +                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 +            for line in proc.stdout:
@@ -171,19 +131,14 @@ diff --git a/kbd-backlight-sync b/kbd-backlight-sync
 +def retry_apply():
 +    recompute()
 +    return True
-@@ -183,0 +202 @@
+@@ -183,0 +201 @@
 +    GLib.timeout_add_seconds(2, retry_apply)
 diff --git a/kbd-backlight-sync.service b/kbd-backlight-sync.service
 --- a/kbd-backlight-sync.service
 +++ b/kbd-backlight-sync.service
-@@ -3,0 +4 @@
-+PartOf=graphical-session.target
-@@ -7 +8 @@
+@@ -7 +7 @@
 -ExecStart=/usr/local/sbin/kbd-backlight-sync
 +ExecStart=/usr/libexec/kbd-backlight-sync
-@@ -12 +13 @@
--WantedBy=default.target
-+WantedBy=graphical-session.target
 diff --git a/kbd-backlight-udev b/kbd-backlight-udev
 --- a/kbd-backlight-udev
 +++ b/kbd-backlight-udev

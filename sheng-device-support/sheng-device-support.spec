@@ -9,7 +9,7 @@
 
 Name:           sheng-device-support
 Version:        1
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND Unknown
@@ -218,6 +218,7 @@ fi
 %posttrans
 # Enable after old package removal, which may have disabled shared unit names.
 systemctl enable %{support_units} || :
+systemctl --global enable kbd-backlight-sync.service || :
 if [ -r /run/%{name}/restart-units ]; then
     while IFS= read -r unit; do
         systemctl --no-block start "$unit" || :
@@ -230,6 +231,9 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sat Dec 12 2026 Sheng Packaging <packaging@sheng.local> - 1-8
+- Preserve upstream sudo calls and enable the backlight sync user service.
+
 * Sat Dec 12 2026 Sheng Packaging <packaging@sheng.local> - 1-7
 - Rename sheng-fedora-configs to sheng-device-support.
 - Merge keyboard helper, devauth, charger mode and THP into one device package.
