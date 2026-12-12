@@ -70,6 +70,20 @@ for spec in "${specs[@]}"; do
         mapfile -t libssc_rpms <<< "$package_rpms"
         dnf install -y "${libssc_rpms[@]}"
     fi
+
+    if [[ "$spec" == libcamera/* ]]; then
+        # Later specs (the PipeWire SPA plugin) must build against our
+        # libcamera 0.8 with the sheng helpers, not Fedora 44/45's 0.7.2.
+        libcamera_rpms=()
+        while IFS= read -r rpm; do
+            case ${rpm##*/} in
+                libcamera-[0-9]*|libcamera-devel-[0-9]*) libcamera_rpms+=("$rpm") ;;
+            esac
+        done <<< "$package_rpms"
+        # The container may already carry libcamera 0.7 consumers (ipa,
+        # pipewire plugin); replace them with our 0.8 build.
+        ((${#libcamera_rpms[@]})) && dnf install -y --allowerasing "${libcamera_rpms[@]}"
+    fi
     printf '::endgroup::\n'
 done
 
