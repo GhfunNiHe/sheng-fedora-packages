@@ -7,9 +7,10 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
+%global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         4.%{DEVICE_NAME}%{?dist}
+Release:         5.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices
@@ -21,6 +22,7 @@ Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{K
 Source2:         scripts/mkbootimg
 Source3:         extra-sm8550.config
 Source4:         99-sheng-generic.conf
+Source5:         https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v%{V4L2LOOPBACK_VER}.tar.gz#/v4l2loopback-%{V4L2LOOPBACK_VER}.tar.gz
 Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
 Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
@@ -53,6 +55,11 @@ with the same layout as Fedora's kernel-devel.
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
 %patch -P0 -P1 -P2 -p1 -F0
 
+# Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
+# keeps out-of-tree modules inside the kernel package (see
+# sheng-fedora-packages#7), so it is built here instead of a kmod package.
+tar -xzf %{SOURCE5} -C %{_builddir}
+
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
 echo "Tag %{KERNEL_TAG} commit: ${COMMIT_HASH}"
@@ -79,6 +86,14 @@ make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" old
 make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" \
     -j%{?_smp_build_ncpus} Image Image.gz modules dtbs
 
+# Build v4l2loopback against the kernel tree just built, with the same
+# toolchain (the kernel is LLVM/Clang) and the same LOCALVERSION so the
+# module vermagic matches.
+make -C %{_builddir}/sm8550-mainline-%{KERNEL_TAG} \
+    M=%{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER} \
+    ARCH=arm64 CC="ccache clang" LLVM=1 \
+    LOCALVERSION="${LOCALVERSION_FULL}" modules
+
 # Save the full kernel version for %%install
 echo "%{KERNEL_VER}${LOCALVERSION_FULL}" > %{_topdir}/BUILD/kernel-version
 
@@ -94,6 +109,13 @@ rm -rf %{buildroot}/lib/modules/*/source
 # UsrMerge
 mkdir -p %{buildroot}/usr
 mv %{buildroot}/lib %{buildroot}/usr/
+
+# 1b. Install the out-of-tree v4l2loopback module in extra/ so depmod in
+#     %%posttrans indexes it together with the in-tree modules.  The kernel
+#     compresses all modules, so compress this one the same way.
+install -Dm644 %{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER}/v4l2loopback.ko \
+    %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
+zstd -q --rm %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
 
 # 2. Install kernel image, System.map, and config to /boot. These are
 #    versioned so multiple kernel versions can coexist; booting happens via
@@ -222,6 +244,10 @@ fi
 echo "Initramfs generated at ${INITRD_PATH}"
 
 %changelog
+* Sat Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-5.sheng
+- Build v4l2loopback against this kernel and ship it in extra/, so the
+  camera bridge no longer needs an akmod or a separate kmod package.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-4.sheng
 - Activate SELinux through CONFIG_LSM so Fedora can relabel and enforce it.
 - Publish Plymouth variants of the single-boot and dual-boot boot images.
