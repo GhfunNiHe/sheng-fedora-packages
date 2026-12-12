@@ -9,4 +9,5 @@ ifneq ($(wildcard usr),)
 	    tar -czf "$$package.tar.gz" --transform="flags=rh;s|^|$$package/|" usr $(wildcard etc)
 endif
 	spectool -g "$(spec)"
-	rpkg srpm --outdir="$(outdir)"
+	rpkg srpm --outdir=.
+	mv *.src.rpm "$(outdir)/"
