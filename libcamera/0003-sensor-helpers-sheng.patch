@@ -1,0 +1,36 @@
+diff --git a/src/ipa/libipa/camera_sensor_helper.cpp b/src/ipa/libipa/camera_sensor_helper.cpp
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -911,6 +911,32 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("vd56g3", CameraSensorHelperVd56g3)
+ 
++class CameraSensorHelperOv32d40 : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperOv32d40()
++	{
++		/* Gain register 0x3508 is a 16-bit code in 1/256 units. */
++		gain_ = AnalogueGainLinear{ 1, 0, 0, 256 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("ov32d40", CameraSensorHelperOv32d40)
++
++class CameraSensorHelperS5kjn1Sheng : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperS5kjn1Sheng()
++	{
++		/*
++		 * The sheng driver exposes raw 1/32 gain codes (32 = 1x);
++		 * the upstream s5kjn1 driver exposes real gains, so it must
++		 * not use this helper.
++		 */
++		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("s5kjn1-sheng", CameraSensorHelperS5kjn1Sheng)
++
+ } /* namespace */
+ 
+ #endif /* __DOXYGEN__ */

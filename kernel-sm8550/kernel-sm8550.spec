@@ -7,9 +7,10 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
+%global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         3.%{DEVICE_NAME}%{?dist}
+Release:         6.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -19,9 +20,11 @@ URL:             https://github.com/ianchb/sm8550-mainline
 Source0:         %{url}/archive/%{KERNEL_TAG}.tar.gz
 Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{KERNEL_VER}/sm8550.config
 Source2:         extra-sm8550.config
+Source5:         https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v%{V4L2LOOPBACK_VER}.tar.gz#/v4l2loopback-%{V4L2LOOPBACK_VER}.tar.gz
 Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
 Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
+Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -33,15 +36,31 @@ Provides:        kernel-modules-core  = %{version}-%{release}
 
 %description
 Mainline kernel for %{PLATFORM_NAME}, packaged for the sheng device booted via
-U-Boot. U-Boot's sysboot reads /extlinux/extlinux.conf off the ESP and loads
-the uncompressed arm64 Image (shipped as /boot/vmlinuz-<ver>) with booti, so a
-kernel update is delivered by dnf without re-flashing a boot image. Built from
-source archive with commit hash resolved from the upstream tag
+U-Boot. U-Boot's sysboot reads /boot/extlinux/extlinux.conf from the root
+filesystem and loads the uncompressed arm64 Image from /boot/sheng/vmlinuz
+with booti. Kernel updates are delivered by dnf without re-flashing a boot
+image. Built from a source archive with the commit hash resolved from the
+upstream tag
 (e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXXXX).
+
+%package devel
+Summary:        Development files for kernel-%{PLATFORM_NAME}
+Requires:       kernel-%{PLATFORM_NAME} = %{version}-%{release}
+Provides:       kernel-devel = %{version}-%{release}
+
+%description devel
+Prepared kernel build tree for building external modules (v4l2loopback and
+other akmods) against this kernel.  Installed at /usr/src/kernels/<uname -r>
+with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -p1 -F0
+
+# Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
+# keeps out-of-tree modules inside the kernel package (see
+# sheng-fedora-packages#7), so it is built here instead of a kmod package.
+tar -xzf %{SOURCE5} -C %{_builddir}
 
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
@@ -69,6 +88,14 @@ make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" old
 make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" \
     -j%{?_smp_build_ncpus} Image modules dtbs
 
+# Build v4l2loopback against the kernel tree just built, with the same
+# toolchain (the kernel is LLVM/Clang) and the same LOCALVERSION so the
+# module vermagic matches.
+make -C %{_builddir}/sm8550-mainline-%{KERNEL_TAG} \
+    M=%{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER} \
+    ARCH=arm64 CC="ccache clang" LLVM=1 \
+    LOCALVERSION="${LOCALVERSION_FULL}" modules
+
 # Save the full kernel version for %%install
 echo "%{KERNEL_VER}${LOCALVERSION_FULL}" > %{_topdir}/BUILD/kernel-version
 
@@ -85,10 +112,15 @@ rm -rf %{buildroot}/lib/modules/*/source
 mkdir -p %{buildroot}/usr
 mv %{buildroot}/lib %{buildroot}/usr/
 
-# 2. Install the kernel image to /boot. vmlinuz-<ver> is the uncompressed
-#    arm64 Image that U-Boot's booti loads off the ESP (the ESP copy is made
-#    in %posttrans). Nothing else in /boot is needed, so Image-*, Image.gz-*,
-#    System.map-* and config-* are not shipped.
+# 1b. Install the out-of-tree v4l2loopback module in extra/ so depmod in
+#     %%posttrans indexes it together with the in-tree modules.  The kernel
+#     compresses all modules, so compress this one the same way.
+install -Dm644 %{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER}/v4l2loopback.ko \
+    %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
+zstd -q --rm %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
+
+# 2. Install the uncompressed arm64 Image. %%posttrans copies it to
+#    /boot/sheng/vmlinuz for U-Boot; duplicate images are not shipped.
 install -Dm644 arch/arm64/boot/Image %{buildroot}/boot/vmlinuz-${KERNEL_RELEASE}
 
 # 3. Install device tree
@@ -97,11 +129,32 @@ install -Dm644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb \
 install -Dm644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb \
     %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/dtb/qcom/sm8550-xiaomi-%{DEVICE_NAME}.dtb
 
+# External module build tree (same layout as Fedora's kernel-devel):
+# akmods need the prepared headers, the built host tools and Module.symvers.
+DEVELROOT=%{buildroot}%{_usrsrc}/kernels/${KERNEL_RELEASE}
+mkdir -p "${DEVELROOT}"
+for f in Makefile Kbuild Kconfig .config Module.symvers System.map; do
+    if [ -e "$f" ]; then
+        cp -a "$f" "${DEVELROOT}/"
+    fi
+done
+mkdir -p "${DEVELROOT}/arch/arm64"
+for f in arch/arm64/Makefile arch/arm64/Kbuild; do
+    if [ -e "$f" ]; then
+        cp -a "$f" "${DEVELROOT}/arch/arm64/"
+    fi
+done
+cp -a arch/arm64/include "${DEVELROOT}/arch/arm64/"
+cp -a include scripts "${DEVELROOT}/"
+
 %files
 %license COPYING
 /boot/sm8550-xiaomi-%{DEVICE_NAME}-*.dtb
 /boot/vmlinuz-*
 /usr/lib/modules/*
+
+%files devel
+%{_usrsrc}/kernels/*
 
 %posttrans
 set -e
@@ -157,6 +210,18 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-6.sheng
+- Merge the U-Boot rootfs extlinux boot flow with v4l2loopback, the
+  kernel-devel subpackage and the sheng camera sensor patch.
+
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-5.sheng
+- Build v4l2loopback against this kernel and ship it in extra/, so the
+  camera bridge no longer needs an akmod or a separate kmod package.
+
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-4.sheng
+- Activate SELinux through CONFIG_LSM so Fedora can relabel and enforce it.
+- Publish Plymouth variants of the single-boot and dual-boot boot images.
+
 * Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-3.sheng
 - Adapt phxinyang's Iris decode-order and deblocking patches to 7.3.4.
 - Preserve timestamps on error buffers with Xilin Wu's Iris patch.

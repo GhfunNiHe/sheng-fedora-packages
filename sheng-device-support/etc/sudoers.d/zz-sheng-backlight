@@ -1,0 +1,4 @@
+# kbd-backlight-sync reads the fold-angle helper journal from the session.
+# The command is read-only and limited to that unit.  Both paths are listed
+# because the invoking user's PATH decides which one sudo resolves.
+ALL ALL=(root) NOPASSWD: /usr/bin/journalctl -u xiaomi-sheng-keyboard-helper-angle -n 5 --no-pager, /usr/bin/journalctl -u xiaomi-sheng-keyboard-helper-angle -f -o json --no-pager, /usr/sbin/journalctl -u xiaomi-sheng-keyboard-helper-angle -n 5 --no-pager, /usr/sbin/journalctl -u xiaomi-sheng-keyboard-helper-angle -f -o json --no-pager

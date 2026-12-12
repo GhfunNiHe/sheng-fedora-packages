@@ -1,8 +1,8 @@
 name: Fedora 44 RPMs
 
 on:
-  pull_request:
-    branches: [u-boot]
+  push:
+    branches: [main]
     paths:
       - '.github/workflows/fedora-44.yml'
       - 'scripts/ci/build-rpms.sh'
@@ -10,13 +10,27 @@ on:
       - 'xiaomi-sheng-firmware/**'
       - 'alsa-xiaomi-sheng/**'
       - 'xiaomi-mipps-auth/**'
-      - 'xiaomi-charger-mode/**'
       - 'sheng-sensors/**'
       - 'sheng-device-support/**'
+      - 'libcamera/**'
+      - 'pipewire-plugin-libcamera/**'
       - 'libva-v4l2-iris/**'
-      - 'xiaomi-sheng-thp/**'
-      - 'xiaomi-sheng-keyboard-helper/**'
-      - 'sheng-devauth/**'
+      - 'xiaomi-pen-status/**'
+      - 'xiaomi-sheng-fingerprint/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/fedora-44.yml'
+      - 'scripts/ci/build-rpms.sh'
+      - 'scripts/ci/publish-release.sh'
+      - 'xiaomi-sheng-firmware/**'
+      - 'alsa-xiaomi-sheng/**'
+      - 'xiaomi-mipps-auth/**'
+      - 'sheng-sensors/**'
+      - 'sheng-device-support/**'
+      - 'libcamera/**'
+      - 'pipewire-plugin-libcamera/**'
+      - 'libva-v4l2-iris/**'
       - 'xiaomi-pen-status/**'
       - 'xiaomi-sheng-fingerprint/**'
   workflow_dispatch:

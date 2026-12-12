@@ -1,8 +1,15 @@
 name: Fedora 45 Kernel
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fedora-45-kernel.yml'
+      - 'scripts/ci/build-kernel.sh'
+      - 'scripts/ci/publish-release.sh'
+      - 'kernel-sm8550/**'
   pull_request:
-    branches: [u-boot]
+    branches: [main]
     paths:
       - '.github/workflows/fedora-45-kernel.yml'
       - 'scripts/ci/build-kernel.sh'
