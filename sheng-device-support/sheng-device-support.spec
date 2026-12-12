@@ -10,7 +10,7 @@
 
 Name:           sheng-device-support
 Version:        1
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
@@ -109,6 +109,10 @@ install -Dm644 kbd-backlight-sync.conf %{buildroot}%{_sysconfdir}/kbd-backlight-
 install -Dm644 kbd-backlight-sync.service %{buildroot}%{_userunitdir}/kbd-backlight-sync.service
 install -Dm644 90-kbd-backlight.rules %{buildroot}%{_udevrulesdir}/90-kbd-backlight.rules
 popd
+# kbd-backlight-sync follows the angle helper journal with sudo; the image
+# sudoers only grants password sudo, so allow these read-only commands.
+install -Dm440 etc/sudoers.d/zz-sheng-backlight \
+    %{buildroot}%{_sysconfdir}/sudoers.d/zz-sheng-backlight
 # libcamera -> v4l2loopback bridge (source: mumuxiao722/sheng-camera).
 install -Dm755 sheng-camera-%{camera_version}/sheng-camera \
     %{buildroot}%{_libexecdir}/sheng-camera
@@ -198,6 +202,7 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 %{_prefix}/lib/modprobe.d/sheng-camera.conf
 %{_sysconfdir}/wireplumber/wireplumber.conf.d/50-sheng-camera.conf
 %config(noreplace) %{_sysconfdir}/kbd-backlight-sync.conf
+%attr(0440,root,root) %{_sysconfdir}/sudoers.d/zz-sheng-backlight
 %dir %{_localstatedir}/lib/kbd-backlight
 %ghost %{_localstatedir}/lib/kbd-backlight/brightness
 %doc %{_docdir}/%{name}
@@ -262,6 +267,11 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-11
+- Allow the session to read the fold-angle helper journal: kbd-backlight-sync
+  calls sudo journalctl, which failed every few seconds because the image
+  sudoers only grants password authentication.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-10
 - Integrate the sheng-camera libcamera to v4l2loopback bridge, which
   replaces the standalone sheng-camera package (sheng-fedora-packages#13).
