@@ -12,6 +12,13 @@ SRPM 可从对应 Actions 运行的 source packages artifact 下载。手动运�
 
 `sheng-device-support` 合并并替代 `sheng-fedora-configs`、`sheng-devauth`、`xiaomi-sheng-keyboard-helper`、`xiaomi-charger-mode` 和 `xiaomi-sheng-thp`，这些组件不再单独打包。
 
+Fedora Copr: https://copr.fedorainfracloud.org/coprs/a0d8c926/sheng-fedora-packages/
+
+添加方式:
+```bash
+sudo dnf copr enable a0d8c926/sheng-fedora-packages
+```
+
 ## 传感器代理：使用 Pocketblue 的 iio-sensor-proxy
 
 本仓库不再打包 `iio-sensor-proxy-ssc`，改用 [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/package/iio-sensor-proxy/) 提供的 `iio-sensor-proxy`。该包启用了 Qualcomm Sensor Core（SSC）支持；Fedora 官方同名包未启用 SSC，不能用于访问本设备的 SSC 传感器。
