@@ -5,12 +5,12 @@
 %global devauth_commit bac03b5bcfefa1467ebad490edd910a6cef8a207
 %global backlight_commit a79b59f0f3772b98c9208c66c5e1ac8feaa8c24d
 %global camera_version 0.1.2
-%global support_services sheng-wlan.service bootmac-fix-bluetooth.service sheng-audio-init.service sheng-suspend-tuning.service sheng-devauth.service xiaomi-charger-mode.service xiaomi-sheng-thp.service xiaomi-sheng-keyboard-helper-angle.service
+%global support_services sheng-wlan.service bootmac-fix-bluetooth.service sheng-suspend-tuning.service sheng-devauth.service xiaomi-charger-mode.service xiaomi-sheng-thp.service xiaomi-sheng-keyboard-helper-angle.service
 %global support_units mnt-persist.mount %{support_services}
 
 Name:           sheng-device-support
 Version:        1
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
@@ -34,7 +34,6 @@ BuildRequires:  systemd-rpm-macros
 Requires:       systemd
 Requires:       xiaomi-sheng-firmware
 Requires:       qbootctl
-Requires:       alsa-utils
 Requires:       acl
 Requires:       sheng-sensors
 Requires:       xiaomi-sheng-fingerprint
@@ -168,7 +167,6 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 %{_unitdir}/mnt-persist.mount
 %{_unitdir}/sheng-wlan.service
 %{_unitdir}/bootmac-fix-bluetooth.service
-%{_unitdir}/sheng-audio-init.service
 %{_unitdir}/sheng-suspend-tuning.service
 %{_unitdir}/getty@tty1.service.d/autologin.conf
 %{_unitdir}/rmtfs.service.d/10-sheng-no-rproc-sync.conf
@@ -178,7 +176,6 @@ ln -s /mnt/persist %{buildroot}/mnt/vendor/persist
 # sta, the Android desktop entry and the icon moved to the dedicated
 # "switch-android" package.
 %{_libexecdir}/bootmac-fix
-%{_libexecdir}/sheng-audio-init
 %{_libexecdir}/sheng-suspend-tuning
 %{_firmwaredir}/ath12k/WCN7850/hw2.0/wlan_mac.bin
 /odm/etc/sensors/config
@@ -273,6 +270,10 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-15
+- Drop sheng-audio-init: the kernel now initializes the dispcc/codec path
+  correctly, and audio works without forcing the MultiMedia1 volume at boot.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-14
 - Do not start kbd-backlight-sync for the GDM greeter: it ran sudo there and
   produced a pam_succeed_if error for the greeter's dynamic uid.

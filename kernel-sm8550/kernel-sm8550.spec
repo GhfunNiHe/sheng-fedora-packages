@@ -7,11 +7,11 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
-%global KERNEL_SUFFIX -probe-fixes2
+%global KERNEL_SUFFIX -probe-fixes3
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         13.%{DEVICE_NAME}%{?dist}
+Release:         14.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -31,6 +31,10 @@ Patch5:          0007-asoc-cs35l43-no-defer-error.patch
 Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
 Patch7:          0009-drm-msm-dsi-enable-pixel-clk-before-opp.patch
 Patch8:          0010-input-nvt-ts-quiet-thp-logs.patch
+Patch9:          0011-arm64-dts-qcom-sm8550-fix-swr2-ports.patch
+Patch10:         0012-arm64-dts-qcom-sm8550-xiaomi-sheng-dmic-rate.patch
+Patch11:         0013-asoc-wcd938x-dbg-impedance-ramp-error.patch
+Patch12:         0014-asoc-qcom-q6apm-silent-spf-state-timeout.patch
 
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
@@ -61,7 +65,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -P8 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -P8 -P9 -P10 -P11 -P12 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -216,6 +220,11 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-14.sheng
+- Fix the swr2 SoundWire port tables, set the VA macro DMIC sample rate,
+  quiet the wcd938x impedance message, and stop logging the expected
+  q6apm SPF state timeout.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-13.sheng
 - Log the normal THP capture/stylus mode switches with NVT_LOG instead of
   NVT_ERR, so they no longer show up as boot errors.
