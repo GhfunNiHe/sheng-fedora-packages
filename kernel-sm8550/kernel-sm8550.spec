@@ -7,12 +7,12 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
-%global KERNEL_SUFFIX -probe-fixes1
+%global KERNEL_SUFFIX -probe-fixes2
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
 Release:         13.%{DEVICE_NAME}%{?dist}
-ExclusiveArch:  aarch64
+ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
 License:         GPL-2.0-only
