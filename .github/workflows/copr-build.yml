@@ -1,39 +1,66 @@
 name: Copr Build
 
-# Build every package from a main push or a manually selected commit.
-
 on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/copr-build.yml'
-      - '.github/workflows/copr-package.yml'
-      - '.copr/**'
-      - 'alsa-xiaomi-sheng/**'
-      - 'kernel-sm8550/**'
-      - 'libcamera/**'
-      - 'libssc/**'
-      - 'pipewire-plugin-libcamera/**'
-      - 'libva-v4l2-iris/**'
-      - 'sheng-device-support/**'
-      - 'sheng-sensors/**'
-      - 'xiaomi-mipps-auth/**'
-      - 'xiaomi-pen-status/**'
-      - 'xiaomi-sheng-fingerprint/**'
-      - 'xiaomi-sheng-firmware/**'
+      - '*/**'
+      - '!.github/**'
+      - '!.copr/**'
+      - '!scripts/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Builds from main and manual runs target the same COPR project.
+# Each push can cover different packages, so keep pending runs in the queue.
 concurrency:
   group: copr-${{ vars.COPR_PROJECT || 'sheng_fedora_packages' }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
+  changes:
+    name: Select COPR packages
+    runs-on: ubuntu-latest
+    outputs:
+      libssc: ${{ steps.select.outputs.libssc }}
+      libcamera: ${{ steps.select.outputs.libcamera }}
+      kernel: ${{ steps.select.outputs.kernel-sm8550 }}
+      packages: ${{ steps.select.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: select
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$BEFORE" =~ ^0+$ ]]; then
+            directories=$(git ls-tree -d --name-only "$GITHUB_SHA")
+          else
+            # Without -r, diff-tree lists each changed top-level directory once.
+            directories=$(git diff-tree --name-only --no-renames "$BEFORE" "$GITHUB_SHA" --)
+          fi
+
+          packages=()
+          while IFS= read -r package; do
+            [[ -f "$package/$package.spec" ]] || continue
+            case "$package" in
+              libssc|libcamera|kernel-sm8550) echo "$package=true" >> "$GITHUB_OUTPUT" ;;
+              *) packages+=("$package") ;;
+            esac
+          done <<< "$directories"
+          matrix=$(jq -cn --args '$ARGS.positional' -- "${packages[@]}")
+          echo "packages=$matrix" >> "$GITHUB_OUTPUT"
+
   libssc:
     name: Build libssc
+    needs: changes
+    if: needs.changes.outputs.libssc == 'true'
     uses: ./.github/workflows/copr-package.yml
     with:
       package: libssc
@@ -41,6 +68,8 @@ jobs:
 
   libcamera:
     name: Build libcamera
+    needs: changes
+    if: needs.changes.outputs.libcamera == 'true'
     uses: ./.github/workflows/copr-package.yml
     with:
       package: libcamera
@@ -48,22 +77,13 @@ jobs:
 
   packages:
     name: Build ${{ matrix.package }}
-    needs: [libcamera, libssc]
-    if: ${{ !cancelled() }}
+    needs: [changes, libcamera, libssc]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.packages != '[]' }}
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        package:
-          - alsa-xiaomi-sheng
-          - libva-v4l2-iris
-          - pipewire-plugin-libcamera
-          - sheng-device-support
-          - sheng-sensors
-          - xiaomi-mipps-auth
-          - xiaomi-pen-status
-          - xiaomi-sheng-fingerprint
-          - xiaomi-sheng-firmware
+        package: ${{ fromJSON(needs.changes.outputs.packages) }}
     uses: ./.github/workflows/copr-package.yml
     with:
       package: ${{ matrix.package }}
@@ -73,6 +93,8 @@ jobs:
 
   kernel:
     name: Build kernel
+    needs: changes
+    if: needs.changes.outputs.kernel == 'true'
     uses: ./.github/workflows/copr-package.yml
     with:
       package: kernel-sm8550
