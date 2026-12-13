@@ -10,7 +10,7 @@
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         10.%{DEVICE_NAME}%{?dist}
+Release:         11.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -28,6 +28,7 @@ Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
 Patch4:          0006-drm-msm-dsi-no-defer-error.patch
 Patch5:          0007-asoc-cs35l43-no-defer-error.patch
 Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
+Patch7:          0009-drm-msm-dsi-enable-pixel-clk-before-opp.patch
 
 # Drop this suffix with the probe fixes (Patch4 through Patch6) on rebase.
 %if "%{KERNEL_TAG}" == "7.3.4"
@@ -62,7 +63,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -217,6 +218,10 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-11.sheng
+- Keep the dispcc pixel clock enabled while its RCG is reprogrammed,
+  silencing the pclk "rcg didn't update its configuration" warnings.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-10.sheng
 - Append -probe-fixes to the kernel release so the image, device tree,
   modules and development files can coexist with earlier 7.3.4 builds.
