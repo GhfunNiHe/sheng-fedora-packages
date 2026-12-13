@@ -7,7 +7,7 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
-%global KERNEL_SUFFIX -probe-fixes2
+%global KERNEL_SUFFIX -probe-fixes3
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
