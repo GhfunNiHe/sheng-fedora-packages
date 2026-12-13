@@ -7,11 +7,11 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
-%global KERNEL_SUFFIX -probe-fixes1
+%global KERNEL_SUFFIX -probe-fixes2
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         12.%{DEVICE_NAME}%{?dist}
+Release:         13.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -30,6 +30,7 @@ Patch4:          0006-drm-msm-dsi-no-defer-error.patch
 Patch5:          0007-asoc-cs35l43-no-defer-error.patch
 Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
 Patch7:          0009-drm-msm-dsi-enable-pixel-clk-before-opp.patch
+Patch8:          0010-input-nvt-ts-quiet-thp-logs.patch
 
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
@@ -60,7 +61,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -P8 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -215,46 +216,50 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-12.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-13.sheng
+- Log the normal THP capture/stylus mode switches with NVT_LOG instead of
+  NVT_ERR, so they no longer show up as boot errors.
+
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-12.sheng
 - Append -probe-fixes1 to the kernel release string via KERNEL_SUFFIX.
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-11.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-11.sheng
 - Keep the dispcc pixel clock enabled while its RCG is reprogrammed,
   silencing the pclk "rcg didn't update its configuration" warnings.
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-10.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-10.sheng
 - Append -probe-fixes to the kernel release so the image, device tree,
   modules and development files can coexist with earlier 7.3.4 builds.
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-9.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-9.sheng
 - Do not park the dispcc MDP RCG at probe, silencing the spurious
   "RCG did not turn on" message at boot.
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-7.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-7.sheng
 - Silence -EPROBE_DEFER error logs from the DSI PHY and cs35l43 until the
   two patches land in sm8550-mainline (PR #20).
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-6.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-6.sheng
 - Merge the U-Boot rootfs extlinux boot flow with v4l2loopback, the
   kernel-devel subpackage and the sheng camera sensor patch.
 
-- Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-5.sheng
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-5.sheng
 - Build v4l2loopback against this kernel and ship it in extra/, so the
   camera bridge no longer needs an akmod or a separate kmod package.
 
-- Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-4.sheng
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-4.sheng
 - Activate SELinux through CONFIG_LSM so Fedora can relabel and enforce it.
 - Publish Plymouth variants of the single-boot and dual-boot boot images.
 
-- Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-3.sheng
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-3.sheng
 - Adapt phxinyang's Iris decode-order and deblocking patches to 7.3.4.
 - Preserve timestamps on error buffers with Xilin Wu's Iris patch.
 
-- Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-2.sheng
+* Fri Dec 11 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-2.sheng
 - Update to upstream 7.3.4 while retaining the U-Boot boot flow.
 - Keep the Netfilter module overrides and drop the local zswap overrides.
 
-- Sun Oct 25 2026 Sheng Packaging <packaging@sheng.local> - 7.3.0-1.sheng
+* Sun Oct 25 2026 Sheng Packaging <packaging@sheng.local> - 7.3.0-1.sheng
 - Rebase to 7.3.0
 - Switch to the U-Boot boot flow: drop the Android boot.img and UEFI UKI
   generation (mkbootimg, ukify.conf, 99-sheng-generic.conf, dracut/ukify
@@ -265,10 +270,10 @@ echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 - Keep only the current kernel on the ESP: no vmlinuz.prev fallback and no
   extra extlinux menu entry
 
-- Sun Oct 18 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-5.sheng
+* Sun Oct 18 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-5.sheng
 - Drop the optional sheng DTS patch logic and its patch file
 
-- Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-4.sheng
+* Sat Oct 17 2026 Sheng Packaging <packaging@sheng.local> - 7.2.6-4.sheng
 - License: GPLv2 -> GPL-2.0-only (SPDX; upstream sm8550-mainline carries the
   kernel's GPL-2.0 COPYING)
 - Ship the upstream license text (%license COPYING)
