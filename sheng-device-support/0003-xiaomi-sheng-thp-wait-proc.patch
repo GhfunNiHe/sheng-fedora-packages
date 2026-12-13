@@ -1,0 +1,16 @@
+diff --git a/systemd/xiaomi-sheng-thp.service b/systemd/xiaomi-sheng-thp.service
+index dc74872..aea6eba 100644
+--- a/systemd/xiaomi-sheng-thp.service
++++ b/systemd/xiaomi-sheng-thp.service
+@@ -8,8 +8,9 @@ StartLimitIntervalSec=0
+ Type=simple
+ RuntimeDirectory=xiaomi-sheng-thp
+ RuntimeDirectoryMode=0755
+-ExecStartPre=/usr/bin/test -e /proc/nvt_thp_stream
+-ExecStartPre=/usr/bin/test -e /proc/nvt_thp_stylus
++# The kernel exposes the proc nodes asynchronously; wait for them instead of
++# failing the first start on a fast boot.
++ExecStartPre=/bin/sh -c 'for i in $(seq 1 50); do [ -e /proc/nvt_thp_stream ] && [ -e /proc/nvt_thp_stylus ] && exit 0; sleep 0.2; done; echo "nvt_thp proc nodes did not appear" >&2; exit 1'
+ ExecStart=/usr/libexec/xiaomi-sheng-thp/xiaomi-sheng-thp
+ Restart=on-failure
+ RestartSec=1
