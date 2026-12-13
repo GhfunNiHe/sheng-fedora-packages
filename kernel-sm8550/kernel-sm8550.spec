@@ -10,7 +10,7 @@
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         6.%{DEVICE_NAME}%{?dist}
+Release:         10.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -25,6 +25,14 @@ Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patc
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
 Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
 Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
+Patch4:          0006-drm-msm-dsi-no-defer-error.patch
+Patch5:          0007-asoc-cs35l43-no-defer-error.patch
+Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
+
+# Drop this suffix with the probe fixes (Patch4 through Patch6) on rebase.
+%if "%{KERNEL_TAG}" == "7.3.4"
+%global KERNEL_SUFFIX -probe-fixes
+%endif
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -40,8 +48,7 @@ U-Boot. U-Boot's sysboot reads /boot/extlinux/extlinux.conf from the root
 filesystem and loads the uncompressed arm64 Image from /boot/sheng/vmlinuz
 with booti. Kernel updates are delivered by dnf without re-flashing a boot
 image. Built from a source archive with the commit hash resolved from the
-upstream tag
-(e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXXXX).
+upstream tag (e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXX%{?KERNEL_SUFFIX}).
 
 %package devel
 Summary:        Development files for kernel-%{PLATFORM_NAME}
@@ -55,7 +62,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -65,7 +72,7 @@ tar -xzf %{SOURCE5} -C %{_builddir}
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
 echo "Tag %{KERNEL_TAG} commit: ${COMMIT_HASH}"
-LOCALVERSION_FULL="-%{PLATFORM_NAME}-g${COMMIT_HASH}"
+LOCALVERSION_FULL="-%{PLATFORM_NAME}-g${COMMIT_HASH}%{?KERNEL_SUFFIX}"
 echo "${LOCALVERSION_FULL}" > .lkv_suffix
 
 cp %{SOURCE1} .config
@@ -210,6 +217,18 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-10.sheng
+- Append -probe-fixes to the kernel release so the image, device tree,
+  modules and development files can coexist with earlier 7.3.4 builds.
+
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-9.sheng
+- Do not park the dispcc MDP RCG at probe, silencing the spurious
+  "RCG did not turn on" message at boot.
+
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-7.sheng
+- Silence -EPROBE_DEFER error logs from the DSI PHY and cs35l43 until the
+  two patches land in sm8550-mainline (PR #20).
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-6.sheng
 - Merge the U-Boot rootfs extlinux boot flow with v4l2loopback, the
   kernel-devel subpackage and the sheng camera sensor patch.
