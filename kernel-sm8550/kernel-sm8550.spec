@@ -10,7 +10,7 @@
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         7.%{DEVICE_NAME}%{?dist}
+Release:         9.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:  aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -27,6 +27,7 @@ Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
 Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
 Patch4:          0006-drm-msm-dsi-no-defer-error.patch
 Patch5:          0007-asoc-cs35l43-no-defer-error.patch
+Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -57,7 +58,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -212,6 +213,10 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-9.sheng
+- Do not park the dispcc MDP RCG at probe, silencing the spurious
+  "RCG did not turn on" message at boot.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-7.sheng
 - Silence -EPROBE_DEFER error logs from the DSI PHY and cs35l43 until the
   two patches land in sm8550-mainline (PR #20).
