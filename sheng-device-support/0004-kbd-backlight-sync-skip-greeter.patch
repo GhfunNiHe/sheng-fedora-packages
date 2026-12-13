@@ -1,0 +1,21 @@
+From: Sheng Packaging <packaging@sheng.local>
+Subject: [PATCH] Do not run kbd-backlight-sync for the GDM greeter
+
+The service starts in the greeter's transient user manager and calls
+"sudo journalctl" there.  The greeter is a dynamic user (uid 60578) with no
+passwd entry, so PAM logs
+
+  pam_succeed_if(sudo:session): error retrieving information about user 60578
+
+once per boot.  The greeter has no keyboard backlight to synchronize, so
+skip the service for that user entirely.
+
+diff --git a/kbd-backlight-sync.service b/kbd-backlight-sync.service
+--- a/kbd-backlight-sync.service
++++ b/kbd-backlight-sync.service
+@@ -1,4 +1,5 @@
+ [Unit]
+ Description=Xiaomi keyboard backlight follows screen brightness
++ConditionUser=!gdm-greeter
+ After=graphical-session.target
+ 
