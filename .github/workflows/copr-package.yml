@@ -45,13 +45,13 @@ jobs:
         run: |
           case "$PACKAGE" in
               sheng-device-support)
-                  if [ "$LIBSSC_RESULT" != success ]; then
+                  if [[ "$LIBSSC_RESULT" != success && "$LIBSSC_RESULT" != skipped ]]; then
                       echo "Cannot build $PACKAGE: libssc did not succeed for all three Fedora targets. Retry after fixing the libssc build." >&2
                       exit 1
                   fi
                   ;;
               pipewire-plugin-libcamera)
-                  if [ "$LIBCAMERA_RESULT" != success ]; then
+                  if [[ "$LIBCAMERA_RESULT" != success && "$LIBCAMERA_RESULT" != skipped ]]; then
                       echo "Cannot build $PACKAGE: libcamera did not succeed for all three Fedora targets. Retry after fixing the libcamera build." >&2
                       exit 1
                   fi

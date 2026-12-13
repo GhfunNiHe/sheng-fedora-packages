@@ -1,6 +1,6 @@
 # COPR 构建
 
-构建本仓库全部 12 个包，目标为 Fedora 44、45、Rawhide 的 `aarch64`。支持在 GitHub Actions 手动运行；合并到 `main` 后，包目录、COPR 工作流或 `.copr/` 的推送会自动触发。
+推送到 `main` 时，COPR 只构建这次推送中有变化的包，目标为 Fedora 44、45、Rawhide 的 `aarch64`。手动运行 **Copr Build** 可构建全部包。
 
 ## 配置项目
 
@@ -23,10 +23,12 @@ Makefile 用 `spectool` 下载 spec 声明的来源，再由 `rpkg srpm` 生成 
 
 | 文件 | 作用 |
 | --- | --- |
-| [copr-build.yml](../.github/workflows/copr-build.yml) | 定义触发条件、全部包的列表和构建顺序。 |
+| [copr-build.yml](../.github/workflows/copr-build.yml) | 比较推送前后的提交，选择包并安排构建顺序。 |
 | [copr-package.yml](../.github/workflows/copr-package.yml) | 共用的单包任务，提交指定提交及包目录，并等待 COPR 返回结果。 |
 
-`libssc`、`libcamera` 与内核并行构建；两个库结束后提交其余 9 个包，最多同时运行四个任务。`sheng-device-support` 需要 `libssc` 在三个环境中全部成功，`pipewire-plugin-libcamera` 需要 `libcamera` 在三个环境中全部成功；其他包在库构建失败时仍会尝试构建。
+每个包使用 `包名/包名.spec` 的目录结构。一次推送中，同一包目录下的多处改动只提交一次构建。只改公共构建配置或仓库文档时不会自动构建。
+
+`sheng-device-support` 依赖 `libssc`，`pipewire-plugin-libcamera` 依赖 `libcamera`。只改使用方时，构建会使用 COPR 仓库已有的库。两者都改时，库在三个目标上全部构建成功后才提交使用方。只改库时不重建使用方。内核可以独立构建。
 
 `libssc` 由本项目构建，开发文件单独提供为 `libssc-devel`。GitHub Release 构建同样先构建并安装这两个包，再构建设备组件。键盘、触摸屏、充电模式和设备认证组件随 `main` 合并到 `sheng-device-support`，不再作为独立任务构建。
 
@@ -34,7 +36,7 @@ Makefile 用 `spectool` 下载 spec 声明的来源，再由 `rpkg srpm` 生成 
 
 ## 运行和排错
 
-工作流进入默认分支后，在 **Actions → Copr Build → Run workflow** 中选择分支运行。推送触发只针对 `main`；推送 `copr` 分支不会自动构建。
+如需全量构建，在 **Actions → Copr Build → Run workflow** 中选择分支运行。
 
 在 Actions 查看提交结果，在 COPR 查看 SRPM 和各 Fedora 环境的构建日志。先修复失败包，再重新运行工作流。项目尚未创建或 Secrets 未配置时，不能提交真实构建。
 
