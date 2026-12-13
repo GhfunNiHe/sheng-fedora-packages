@@ -10,7 +10,7 @@
 
 Name:           sheng-device-support
 Version:        1
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        Device support services and configuration for Xiaomi Pad 6S Pro
 # Local configuration, charger-mode and backlight have no upstream license.
 License:        Apache-2.0 AND BSD-3-Clause AND MIT AND Unknown
@@ -27,6 +27,7 @@ Source6:        https://github.com/mumuxiao722/sheng-camera/archive/refs/tags/v%
 Patch0:         0001-keyboard-backlight-udev.patch
 Patch1:         0002-keyboard-backlight-fedora-paths.patch
 Patch2:         0003-xiaomi-sheng-thp-wait-proc.patch
+Patch3:         0004-kbd-backlight-sync-skip-greeter.patch
 BuildRequires:  gcc gcc-c++ make pkgconfig(glib-2.0) libssc-devel
 BuildRequires:  pkgconfig(gstreamer-1.0) pkgconfig(gstreamer-app-1.0) pkgconfig(gstreamer-video-1.0)
 BuildRequires:  systemd-rpm-macros
@@ -67,6 +68,7 @@ libcamera to v4l2loopback camera bridge for Xiaomi Pad 6S Pro (sheng).
 pushd xiaomi-sheng-keyboard-backlight-%{backlight_commit}
 %patch -P 0 -p1
 %patch -P 1 -p1
+%patch -P 3 -p1
 popd
 pushd xiaomi-sheng-thp-%{thp_version}
 %patch -P 2 -p1
@@ -271,6 +273,10 @@ if command -v udevadm >/dev/null 2>&1; then
 fi
 
 %changelog
+* Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-14
+- Do not start kbd-backlight-sync for the GDM greeter: it ran sudo there and
+  produced a pam_succeed_if error for the greeter's dynamic uid.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 1-13
 - Wait for the nvt_thp proc nodes before starting xiaomi-sheng-thp, so a
   fast boot does not log a failed unit before the automatic restart
