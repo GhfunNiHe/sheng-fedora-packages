@@ -7,11 +7,10 @@
 %global KERNEL_RPMVER 7.3.4
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
-%global KERNEL_SUFFIX -probe-fixes3
 %global V4L2LOOPBACK_VER 0.15.4
 
 Version:         %{KERNEL_RPMVER}
-Release:         14.%{DEVICE_NAME}%{?dist}
+Release:         63.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -28,14 +27,27 @@ Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
 Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
 Patch4:          0006-drm-msm-dsi-no-defer-error.patch
 Patch5:          0007-asoc-cs35l43-no-defer-error.patch
-Patch6:          0008-clk-qcom-dispcc-no-init-park.patch
-Patch7:          0009-drm-msm-dsi-enable-pixel-clk-before-opp.patch
-Patch8:          0010-input-nvt-ts-quiet-thp-logs.patch
-Patch9:          0011-arm64-dts-qcom-sm8550-fix-swr2-ports.patch
-Patch10:         0012-arm64-dts-qcom-sm8550-xiaomi-sheng-dmic-rate.patch
-Patch11:         0013-asoc-wcd938x-dbg-impedance-ramp-error.patch
-Patch12:         0014-asoc-qcom-q6apm-silent-spf-state-timeout.patch
+Patch7:          0010-input-nvt-ts-quiet-thp-logs.patch
+Patch8:          0011-arm64-dts-qcom-sm8550-fix-swr2-ports.patch
+Patch9:          0012-arm64-dts-qcom-sm8550-xiaomi-sheng-dmic-rate.patch
+Patch10:         0013-asoc-wcd938x-handle-impedance-failure.patch
+Patch11:         0014-soc-qcom-apr-install-callback-before-probe.patch
+Patch12:         0018-drm-msm-dsi-reparent-after-phy.patch
+Patch13:         0019-arm64-dts-qcom-reparent-dsi-clocks-at-runtime.patch
+Patch14:         0020-asoc-wcd938x-test-inject.patch
+Patch15:         0021-asoc-wcd938x-test-trigger.patch
+Patch16:         0015-clk-core-skip-unused-parent-powerup.patch
+Patch18:         0017-clk-core-orphan-reparent.patch
+Patch19:         0014b-asoc-qcom-q6apm-install-callback-when-ready.patch
+Patch20:         0026-asoc-qcom-q6apm-keep-spf-wait.patch
+Patch21:         0024-drm-msm-dsi-phy-clean-up-on-vco-prepare-failure.patch
+Patch22:         0027-dt-bindings-display-msm-dsi-controller-allow-runtime-reparenting.patch
+Patch23:         0028-clk-qcom-clk-rcg2-quiet-init-timeout.patch
 
+# Drop this suffix with the probe fixes (Patch4 through Patch6) on rebase.
+%if "%{KERNEL_TAG}" == "7.3.4"
+%global KERNEL_SUFFIX -probe-fixes
+%endif
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -65,7 +77,7 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P6 -P7 -P8 -P9 -P10 -P11 -P12 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P7 -P8 -P9 -P10 -P11 -P12 -P13 -P14 -P15 -P16 -P18 -P19 -P20 -P21 -P22 -P23 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
@@ -220,6 +232,12 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Mon Dec 14 2026 Yong Zhang <zy349931@163.com> - 7.3.4-62.sheng
+- Refresh the upstream patch set: runtime DSI link-clock reparenting,
+  q6apm/APR callback handling, clk fixes, swr2 port fixes and the final
+  wcd938x impedance handling.  Drop the superseded pixel-clock and old
+  q6apm patches, and use the real author name for the s5kjn1 patch.
+
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 7.3.4-14.sheng
 - Fix the swr2 SoundWire port tables, set the VA macro DMIC sample rate,
   quiet the wcd938x impedance message, and stop logging the expected

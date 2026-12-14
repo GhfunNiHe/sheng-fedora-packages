@@ -1,0 +1,259 @@
+From 4fb53d52160b8c2b4849a016394ad679766b4c63 Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 08:30:05 +0800
+Subject: [PATCH] arm64: dts: qcom: reparent the DSI link clocks at runtime
+
+The DISPCC byte and pixel RCGs are reparented at runtime now, after the
+DSI PHY PLLs have been enabled, because the mux update cannot complete
+while the PLLs are off.  Drop the assigned-clock-parents from the DSI
+nodes of sm8550, sm8650 and sar2130p and pass the PHY PLL clocks and the
+RCG clocks to the DSI host instead.
+
+The bonded dual-DSI board that pointed the slave's link clocks at the
+master PHY (sm8650-ayaneo-pocket-s2) provides the master PHY PLL clocks
+for its slave host now, which the DSI driver picks up through the
+per-host clocks.
+
+The new device trees need a kernel with the runtime reparenting: an older
+kernel ignores the additional clocks and, without the
+assigned-clock-parents, leaves the RCGs on their reset parent.  The DTB
+and the kernel are built and shipped together.
+
+Tested on the Xiaomi Pad 6S Pro (sm8550): the display and its clocks
+work as before.
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ arch/arm64/boot/dts/qcom/sar2130p.dtsi        | 32 ++++++++++++-------
+ .../boot/dts/qcom/sm8550-xiaomi-sheng.dts     | 17 ++++++++--
+ arch/arm64/boot/dts/qcom/sm8550.dtsi          | 32 ++++++++++++-------
+ arch/arm64/boot/dts/qcom/sm8650.dtsi          | 32 ++++++++++++-------
+ 4 files changed, 75 insertions(+), 38 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sar2130p.dtsi b/arch/arm64/boot/dts/qcom/sar2130p.dtsi
+index a2d93fd..379b254 100644
+--- a/arch/arm64/boot/dts/qcom/sar2130p.dtsi
++++ b/arch/arm64/boot/dts/qcom/sar2130p.dtsi
+@@ -2230,20 +2230,24 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+ 				power-domains = <&rpmhpd RPMHPD_MMCX>;
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+@@ -2326,20 +2330,24 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+ 				power-domains = <&rpmhpd RPMHPD_MMCX>;
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dts
+index 32109b3..71ccdd7 100644
+--- a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dts
++++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dts
+@@ -1425,10 +1425,23 @@
+ 
+ &mdss_dsi1 {
+ 	vdda-supply = <&vreg_l3e_1p2>;
++
++	/*
++	 * DSI1 is the slave, its link is clocked by the PHY PLLs of DSI0.
++	 */
++	clocks = <&dispcc DISP_CC_MDSS_BYTE1_CLK>,
++		 <&dispcc DISP_CC_MDSS_BYTE1_INTF_CLK>,
++		 <&dispcc DISP_CC_MDSS_PCLK1_CLK>,
++		 <&dispcc DISP_CC_MDSS_ESC1_CLK>,
++		 <&dispcc DISP_CC_MDSS_AHB_CLK>,
++		 <&gcc GCC_DISP_HF_AXI_CLK>,
++		 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>,
++		 <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
++		 <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
++		 <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
++
+ 	qcom,dual-dsi-mode;
+ 	qcom,sync-dual-dsi;
+-	/* DSI1 is slave, so use DSI0 clocks */
+-	assigned-clock-parents = <&mdss_dsi0_phy 0>, <&mdss_dsi0_phy 1>;
+ 	status = "okay";
+ };
+ 
+diff --git a/arch/arm64/boot/dts/qcom/sm8550.dtsi b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+index e98b380..a85cd59 100644
+--- a/arch/arm64/boot/dts/qcom/sm8550.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8550.dtsi
+@@ -4369,20 +4369,24 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+ 				power-domains = <&rpmhpd RPMHPD_MMCX>;
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+@@ -4464,20 +4468,24 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+ 				power-domains = <&rpmhpd RPMHPD_MMCX>;
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+diff --git a/arch/arm64/boot/dts/qcom/sm8650.dtsi b/arch/arm64/boot/dts/qcom/sm8650.dtsi
+index b679fd8..682980a 100644
+--- a/arch/arm64/boot/dts/qcom/sm8650.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8650.dtsi
+@@ -5772,18 +5772,22 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC0_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE0_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK0_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi0_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi0_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+@@ -5869,18 +5873,22 @@
+ 					 <&dispcc DISP_CC_MDSS_PCLK1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_ESC1_CLK>,
+ 					 <&dispcc DISP_CC_MDSS_AHB_CLK>,
+-					 <&gcc GCC_DISP_HF_AXI_CLK>;
++					 <&gcc GCC_DISP_HF_AXI_CLK>,
++					 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>,
++					 <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
++					 <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
++					 <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+ 				clock-names = "byte",
+ 					      "byte_intf",
+ 					      "pixel",
+ 					      "core",
+ 					      "iface",
+-					      "bus";
++					      "bus",
++					      "dsi_pll_pixel",
++					      "dsi_pll_byte",
++					      "byte_src",
++					      "pixel_src";
+ 
+-				assigned-clocks = <&dispcc DISP_CC_MDSS_BYTE1_CLK_SRC>,
+-						  <&dispcc DISP_CC_MDSS_PCLK1_CLK_SRC>;
+-				assigned-clock-parents = <&mdss_dsi1_phy DSI_BYTE_PLL_CLK>,
+-							 <&mdss_dsi1_phy DSI_PIXEL_PLL_CLK>;
+ 
+ 				operating-points-v2 = <&mdss_dsi_opp_table>;
+ 
+-- 
+2.56.1
+

@@ -1,0 +1,53 @@
+diff --git a/sound/soc/codecs/wcd938x.c b/sound/soc/codecs/wcd938x.c
+--- a/sound/soc/codecs/wcd938x.c
++++ b/sound/soc/codecs/wcd938x.c
+@@ -2063,6 +2063,17 @@
+ 	return wcd938x_mbhc_micb_adjust_voltage(component, micb_mv, MIC_BIAS_2);
+ }
+ 
++/* Test-only hooks: injected impedance in milliohm, -1 = use hardware. */
++static int test_zdet_l = -1;
++static int test_zdet_r = -1;
++static bool test_force_ramp_fail;
++module_param_named(test_zdet_l, test_zdet_l, int, 0644);
++MODULE_PARM_DESC(test_zdet_l, "Injected left impedance in milliohm (-1 = hardware)");
++module_param_named(test_zdet_r, test_zdet_r, int, 0644);
++MODULE_PARM_DESC(test_zdet_r, "Injected right impedance in milliohm (-1 = hardware)");
++module_param_named(test_force_ramp_fail, test_force_ramp_fail, bool, 0644);
++MODULE_PARM_DESC(test_force_ramp_fail, "Force impedance ramp failures");
++
+ static bool wcd938x_mbhc_get_result_params(struct snd_soc_component *component,
+ 					   s16 *d1_a, u16 noff,
+ 					   int32_t *zdet)
+@@ -2137,6 +2148,9 @@
+ 	int32_t zdet = 0;
+ 	bool ok = true;
+ 
++	if (test_force_ramp_fail)
++		return false;
++
+ 	snd_soc_component_write_field(component, WCD938X_MBHC_NEW_ZDET_ANA_CTL,
+ 				WCD938X_ZDET_MAXV_CTL_MASK, zdet_param->ldo_ctl);
+ 	snd_soc_component_update_bits(component, WCD938X_ANA_MBHC_BTN5,
+@@ -2152,6 +2166,10 @@
+ 
+ 	if (!zl)
+ 		goto z_right;
++	if (test_zdet_l >= 0) {
++		*zl = test_zdet_l;
++		goto z_right;
++	}
+ 	/* Start impedance measurement for HPH_L */
+ 	regmap_update_bits(wcd938x->regmap,
+ 			   WCD938X_ANA_MBHC_ZDET, 0x80, 0x80);
+@@ -2167,6 +2185,10 @@
+ z_right:
+ 	if (!zr)
+ 		return ok;
++	if (test_zdet_r >= 0) {
++		*zr = test_zdet_r;
++		return ok;
++	}
+ 	/* Start impedance measurement for HPH_R */
+ 	regmap_update_bits(wcd938x->regmap,
+ 			   WCD938X_ANA_MBHC_ZDET, 0x40, 0x40);

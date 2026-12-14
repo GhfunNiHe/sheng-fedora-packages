@@ -1,0 +1,97 @@
+From 912c90fc1a39e658dc572838a0218a3899160d83 Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 08:30:04 +0800
+Subject: [PATCH 1/3] dt-bindings: display/msm: dsi-controller: allow runtime
+ reparenting
+
+The DSI hosts on sm8550, sm8650 and sar2130p can take the DISPCC byte and
+pixel source clocks plus the PHY PLL clocks, and reparent the source
+clocks once the PHY has been enabled.  Add those clocks as optional
+clocks for these compatibles.
+
+Both forms stay valid: the legacy six-clock form with
+assigned-clock-parents, and the new ten-clock form which does not need
+them.  The clocks property accepts exactly one of the two counts, so a
+partial list is rejected.
+
+The assigned-clocks description still applies to the legacy form, so it
+is left unchanged.
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ .../display/msm/dsi-controller-main.yaml      | 45 +++++++++++++++++--
+ 1 file changed, 42 insertions(+), 3 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/display/msm/dsi-controller-main.yaml b/Documentation/devicetree/bindings/display/msm/dsi-controller-main.yaml
+index e4fd1cbbd..ab39e4c51 100644
+--- a/Documentation/devicetree/bindings/display/msm/dsi-controller-main.yaml
++++ b/Documentation/devicetree/bindings/display/msm/dsi-controller-main.yaml
+@@ -347,7 +347,6 @@ allOf:
+               - qcom,milos-dsi-ctrl
+               - qcom,msm8998-dsi-ctrl
+               - qcom,sa8775p-dsi-ctrl
+-              - qcom,sar2130p-dsi-ctrl
+               - qcom,sc7180-dsi-ctrl
+               - qcom,sc7280-dsi-ctrl
+               - qcom,sc8180x-dsi-ctrl
+@@ -362,8 +361,6 @@ allOf:
+               - qcom,sm8250-dsi-ctrl
+               - qcom,sm8350-dsi-ctrl
+               - qcom,sm8450-dsi-ctrl
+-              - qcom,sm8550-dsi-ctrl
+-              - qcom,sm8650-dsi-ctrl
+     then:
+       properties:
+         clocks:
+@@ -381,6 +378,48 @@ allOf:
+         - assigned-clocks
+         - assigned-clock-parents
+ 
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - qcom,sar2130p-dsi-ctrl
++              - qcom,sm8550-dsi-ctrl
++              - qcom,sm8650-dsi-ctrl
++    then:
++      oneOf:
++        - properties:
++            clocks:
++              minItems: 6
++              maxItems: 6
++            clock-names:
++              items:
++                - const: byte
++                - const: byte_intf
++                - const: pixel
++                - const: core
++                - const: iface
++                - const: bus
++          required:
++            - assigned-clocks
++            - assigned-clock-parents
++        - properties:
++            clocks:
++              minItems: 10
++              maxItems: 10
++            clock-names:
++              items:
++                - const: byte
++                - const: byte_intf
++                - const: pixel
++                - const: core
++                - const: iface
++                - const: bus
++                - const: dsi_pll_pixel
++                - const: dsi_pll_byte
++                - const: byte_src
++                - const: pixel_src
++
+   - if:
+       properties:
+         compatible:
+-- 
+2.56.1
+
