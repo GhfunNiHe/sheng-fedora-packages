@@ -1,0 +1,162 @@
+From 56b43ef6b1fa2babf362610e3b44b9f14fe8e11f Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 11:17:31 +0800
+Subject: [PATCH] ASoC: qcom: q6apm: keep the SPF readiness wait but do not log
+ it
+
+apm_probe() sends APM_CMD_GET_SPF_STATE and ignores the result.  That
+query is not dead code: it waits for the DSP's SPF service before the
+component and its DAIs are registered.  Boards that do not use q6prm,
+such as lemans-evk and monaco-evk, have no other readiness gate, and
+registering the DAIs early makes q6apm_dai_memory_map() fail with
+-ETIMEDOUT or -EINVAL, which snd_soc_bind_card() does not retry.
+
+While the DSP is still booting, the wait can time out, and the timeout is
+logged as an error on every such boot.  Keep the wait, but log the
+timeout of this boot-time query at debug level.  q6apm_is_adsp_ready()
+is also a boot-time deferral in its only in-tree caller, so the helper
+always logs it at debug level; it now returns the command status, and
+q6apm_is_adsp_ready() returns false on a failed query instead of
+coercing an error or a stale state.
+
+The reply to the probe-time query used to be dropped because the APR bus
+installed the service callback only after the probe returned.  That is
+fixed by "soc: qcom: apr: let drivers install their callback when
+ready"; with it, the query returns as soon as SPF answers and only the
+slow-boot case remains.
+
+Fixes: 5477518b8a0e ("ASoC: qdsp6: audioreach: add q6apm support")
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ sound/soc/qcom/qdsp6/audioreach.c | 24 +++++++++++++++++++-----
+ sound/soc/qcom/qdsp6/audioreach.h |  6 ++++++
+ sound/soc/qcom/qdsp6/q6apm.c      | 29 +++++++++++++++++++----------
+ 3 files changed, 44 insertions(+), 15 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
+index cce0ad3..3c05fd9 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.c
++++ b/sound/soc/qcom/qdsp6/audioreach.c
+@@ -590,10 +590,12 @@ void *audioreach_alloc_graph_pkt(struct q6apm *apm,
+ }
+ EXPORT_SYMBOL_GPL(audioreach_alloc_graph_pkt);
+ 
+-int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
+-			     struct gpr_ibasic_rsp_result_t *result, struct mutex *cmd_lock,
+-			     gpr_port_t *port, wait_queue_head_t *cmd_wait,
+-			     const struct gpr_pkt *pkt, uint32_t rsp_opcode)
++int audioreach_send_cmd_sync_common(struct device *dev, gpr_device_t *gdev,
++				    struct gpr_ibasic_rsp_result_t *result,
++				    struct mutex *cmd_lock, gpr_port_t *port,
++				    wait_queue_head_t *cmd_wait,
++				    const struct gpr_pkt *pkt, uint32_t rsp_opcode,
++				    bool silent_timeout)
+ {
+ 
+ 	const struct gpr_hdr *hdr = &pkt->hdr;
+@@ -620,7 +622,10 @@ int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
+ 		rc = wait_event_timeout(*cmd_wait, (result->opcode == hdr->opcode), 5 * HZ);
+ 
+ 	if (!rc) {
+-		dev_err(dev, "CMD timeout for [%x] opcode\n", hdr->opcode);
++		if (silent_timeout)
++			dev_dbg(dev, "CMD timeout for [%x] opcode\n", hdr->opcode);
++		else
++			dev_err(dev, "CMD timeout for [%x] opcode\n", hdr->opcode);
+ 		rc = -ETIMEDOUT;
+ 	} else if (result->status > 0) {
+ 		dev_err(dev, "DSP returned error[%x] %x\n", hdr->opcode, result->status);
+@@ -634,6 +639,15 @@ err:
+ 	mutex_unlock(cmd_lock);
+ 	return rc;
+ }
++
++int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev,
++			     struct gpr_ibasic_rsp_result_t *result, struct mutex *cmd_lock,
++			     gpr_port_t *port, wait_queue_head_t *cmd_wait,
++			     const struct gpr_pkt *pkt, uint32_t rsp_opcode)
++{
++	return audioreach_send_cmd_sync_common(dev, gdev, result, cmd_lock, port,
++					       cmd_wait, pkt, rsp_opcode, false);
++}
+ EXPORT_SYMBOL_GPL(audioreach_send_cmd_sync);
+ 
+ int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph, const struct gpr_pkt *pkt,
+diff --git a/sound/soc/qcom/qdsp6/audioreach.h b/sound/soc/qcom/qdsp6/audioreach.h
+index 35541b2..957f0e8 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.h
++++ b/sound/soc/qcom/qdsp6/audioreach.h
+@@ -1023,6 +1023,12 @@ void audioreach_graph_free_buf(struct q6apm_graph *graph);
+ int audioreach_send_cmd_sync(struct device *dev, gpr_device_t *gdev, struct gpr_ibasic_rsp_result_t *result,
+ 			     struct mutex *cmd_lock, gpr_port_t *port, wait_queue_head_t *cmd_wait,
+ 			     const struct gpr_pkt *pkt, uint32_t rsp_opcode);
++int audioreach_send_cmd_sync_common(struct device *dev, gpr_device_t *gdev,
++				    struct gpr_ibasic_rsp_result_t *result,
++				    struct mutex *cmd_lock, gpr_port_t *port,
++				    wait_queue_head_t *cmd_wait,
++				    const struct gpr_pkt *pkt, uint32_t rsp_opcode,
++				    bool silent_timeout);
+ int audioreach_graph_send_cmd_sync(struct q6apm_graph *graph, const struct gpr_pkt *pkt,
+ 				   uint32_t rsp_opcode);
+ int audioreach_set_media_format(struct q6apm_graph *graph,
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index c2a01a1..2ce28a6 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -31,13 +31,20 @@ static struct q6apm *g_apm;
+ 
+ static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op);
+ 
+-int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
+-			uint32_t rsp_opcode)
++static int q6apm_send_cmd_sync_common(struct q6apm *apm, const struct gpr_pkt *pkt,
++				      uint32_t rsp_opcode, bool may_timeout)
+ {
+ 	gpr_device_t *gdev = apm->gdev;
+ 
+-	return audioreach_send_cmd_sync(&gdev->dev, gdev, &apm->result, &apm->lock,
+-					NULL, &apm->wait, pkt, rsp_opcode);
++	return audioreach_send_cmd_sync_common(&gdev->dev, gdev, &apm->result,
++					      &apm->lock, NULL, &apm->wait, pkt,
++					      rsp_opcode, may_timeout);
++}
++
++int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
++			uint32_t rsp_opcode)
++{
++	return q6apm_send_cmd_sync_common(apm, pkt, rsp_opcode, false);
+ }
+ 
+ static struct audioreach_graph *q6apm_get_audioreach_graph(struct q6apm *apm, uint32_t graph_id)
+@@ -149,9 +156,8 @@ static int q6apm_get_apm_state(struct q6apm *apm)
+ 	if (IS_ERR(pkt))
+ 		return PTR_ERR(pkt);
+ 
+-	q6apm_send_cmd_sync(apm, pkt, APM_CMD_RSP_GET_SPF_STATE);
+-
+-	return apm->state;
++	return q6apm_send_cmd_sync_common(apm, pkt, APM_CMD_RSP_GET_SPF_STATE,
++					  true);
+ }
+ 
+ bool q6apm_is_adsp_ready(void)
+@@ -159,10 +165,13 @@ bool q6apm_is_adsp_ready(void)
+ 	/* Pairs with the release store in apm_probe(). */
+ 	struct q6apm *apm = smp_load_acquire(&g_apm);
+ 
+-	if (apm)
+-		return q6apm_get_apm_state(apm);
++	if (!apm)
++		return false;
++
++	if (q6apm_get_apm_state(apm))
++		return false;
+ 
+-	return false;
++	return apm->state > 0;
+ }
+ EXPORT_SYMBOL_GPL(q6apm_is_adsp_ready);
+ 
+-- 
+2.56.1
+

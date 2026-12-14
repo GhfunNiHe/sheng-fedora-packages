@@ -1,5 +1,5 @@
 From be118c2a56ef7c57ddc5a54b9c89d5ddc2ca0a04 Mon Sep 17 00:00:00 2001
-From: mumuxiao722 <zy349931@163.com>
+From: Yong Zhang <zy349931@163.com>
 Date: Sat, 12 Dec 2026 22:56:35 +0800
 Subject: [PATCH] media: i2c: s5kjn1-sheng: name the sensor s5kjn1-sheng
 

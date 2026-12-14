@@ -1,0 +1,79 @@
+From cdaf632343fa7049b0b676b3f5a45c63a1c394a0 Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 07:54:01 +0800
+Subject: [PATCH] ASoC: qcom: q6apm: install the callback once the driver data
+ is ready
+
+q6apm sends APM_CMD_GET_SPF_STATE from its probe and waits for the reply.
+Install the service callback once the driver data is in place, so that
+the reply is handled instead of being dropped.
+
+The callback is published with release semantics through
+gpr_set_callback(), which pairs with the acquire load in the GPR receive
+path.  Publish the q6apm pointer only after that, also with release
+semantics, so a concurrent q6apm_is_adsp_ready() cannot observe the
+driver before its callback is installed.
+
+Fixes: 5477518b8a0e ("ASoC: qdsp6: audioreach: add q6apm support")
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ sound/soc/qcom/qdsp6/q6apm.c | 22 +++++++++++++++++++---
+ 1 file changed, 19 insertions(+), 3 deletions(-)
+
+diff --git a/sound/soc/qcom/qdsp6/q6apm.c b/sound/soc/qcom/qdsp6/q6apm.c
+index a79bbb3..c2a01a1 100644
+--- a/sound/soc/qcom/qdsp6/q6apm.c
++++ b/sound/soc/qcom/qdsp6/q6apm.c
+@@ -29,6 +29,8 @@ struct apm_graph_mgmt_cmd {
+ 
+ static struct q6apm *g_apm;
+ 
++static int apm_callback(const struct gpr_resp_pkt *data, void *priv, int op);
++
+ int q6apm_send_cmd_sync(struct q6apm *apm, const struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode)
+ {
+@@ -154,8 +156,11 @@ static int q6apm_get_apm_state(struct q6apm *apm)
+ 
+ bool q6apm_is_adsp_ready(void)
+ {
+-	if (g_apm)
+-		return q6apm_get_apm_state(g_apm);
++	/* Pairs with the release store in apm_probe(). */
++	struct q6apm *apm = smp_load_acquire(&g_apm);
++
++	if (apm)
++		return q6apm_get_apm_state(apm);
+ 
+ 	return false;
+ }
+@@ -899,7 +904,16 @@ static int apm_probe(gpr_device_t *gdev)
+ 
+ 	idr_init(&apm->modules_idr);
+ 
+-	g_apm = apm;
++	/*
++	 * Install the callback once the driver data is in place: the state
++	 * query below is answered asynchronously and the reply is handled by
++	 * apm_callback().  Publish the driver with release semantics, so a
++	 * concurrent q6apm_is_adsp_ready() cannot observe it before the
++	 * callback is installed.
++	 */
++	gpr_set_callback(gdev, apm_callback);
++	/* Publish the driver only once its callback is installed. */
++	smp_store_release(&g_apm, apm);
+ 
+ 	q6apm_get_apm_state(apm);
+ 
+@@ -918,6 +932,8 @@ static int apm_probe(gpr_device_t *gdev)
+ 
+ static void apm_remove(gpr_device_t *gdev)
+ {
++	/* Pairs with the acquire load in q6apm_is_adsp_ready(). */
++	smp_store_release(&g_apm, NULL);
+ 	of_platform_depopulate(&gdev->dev);
+ 	snd_soc_unregister_component(&gdev->dev);
+ }
+-- 
+2.56.1
+

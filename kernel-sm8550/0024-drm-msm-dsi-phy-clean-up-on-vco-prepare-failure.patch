@@ -1,0 +1,40 @@
+From 3d550149a01a6225684bebf8ec726d6635ce4c0c Mon Sep 17 00:00:00 2001
+From: Yong Zhang <zy349931@163.com>
+Date: Mon, 14 Dec 2026 10:26:03 +0800
+Subject: [PATCH 2/3] drm/msm/dsi/phy: clean up the PLL when vco_prepare fails
+
+dsi_pll_7nm_vco_prepare() takes a PLL bias reference before checking that
+the VCO locked.  When the lock fails, for example because the PHY has not
+been powered yet, it returns with the bias reference held and the PLL
+control bit still asserted, so the next prepare sees a leaked reference
+and a stale control bit.
+
+Clear REG_DSI_7nm_PHY_CMN_PLL_CNTRL and drop the bias references on the
+failure path.
+
+Fixes: 1ef7c99d145c ("drm/msm/dsi: add support for 7nm DSI PHY/PLL")
+Fixes: cb55f39bf7b1 ("drm/msm/dsi/phy: Fix reading zero as PLL rates when unprepared")
+
+Signed-off-by: Yong Zhang <zy349931@163.com>
+---
+ drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+index ce86dbf61..25f7c2570 100644
+--- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
++++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+@@ -513,6 +513,10 @@ static int dsi_pll_7nm_vco_prepare(struct clk_hw *hw)
+ 	rc = dsi_pll_7nm_lock_status(pll_7nm);
+ 	if (rc) {
+ 		pr_err("PLL(%d) lock failed\n", pll_7nm->phy->id);
++		writel(0, pll_7nm->phy->base + REG_DSI_7nm_PHY_CMN_PLL_CNTRL);
++		dsi_pll_disable_pll_bias(pll_7nm);
++		if (pll_7nm->slave)
++			dsi_pll_disable_pll_bias(pll_7nm->slave);
+ 		goto error;
+ 	}
+ 
+-- 
+2.56.1
+
