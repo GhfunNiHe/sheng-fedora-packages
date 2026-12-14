@@ -8,9 +8,10 @@
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
 %global V4L2LOOPBACK_VER 0.15.4
+%global KERNEL_SUFFIX -probe-fixes4
 
 Version:         %{KERNEL_RPMVER}
-Release:         63.%{DEVICE_NAME}%{?dist}
+Release:         15.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
@@ -43,11 +44,6 @@ Patch20:         0026-asoc-qcom-q6apm-keep-spf-wait.patch
 Patch21:         0024-drm-msm-dsi-phy-clean-up-on-vco-prepare-failure.patch
 Patch22:         0027-dt-bindings-display-msm-dsi-controller-allow-runtime-reparenting.patch
 Patch23:         0028-clk-qcom-clk-rcg2-quiet-init-timeout.patch
-
-# Drop this suffix with the probe fixes (Patch4 through Patch6) on rebase.
-%if "%{KERNEL_TAG}" == "7.3.4"
-%global KERNEL_SUFFIX -probe-fixes
-%endif
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
