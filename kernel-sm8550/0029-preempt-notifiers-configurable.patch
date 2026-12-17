@@ -1,0 +1,23 @@
+Subject: init/Kconfig: make PREEMPT_NOTIFIERS user-configurable
+
+Source-commit: 7.3.4 (sm8550-mainline)
+
+PREEMPT_NOTIFIERS is a hidden bool selected only by KVM. The SM8550 kernel
+builds with KVM disabled, so the symbol is forced off and out-of-tree modules
+using preempt notifiers (the Rosemary TPIDRRO_EL0 shim) cannot be built.
+
+Give it a prompt so extra-sm8550.config can enable it directly without
+turning on KVM virtualization.
+
+diff --git a/init/Kconfig b/init/Kconfig
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -2332,7 +2332,7 @@ config INIT_ALL_POSSIBLE
+ source "block/Kconfig"
+ 
+ config PREEMPT_NOTIFIERS
+-	bool
++	bool "Preempt notifiers"
+ 
+ config PADATA
+ 	depends on SMP

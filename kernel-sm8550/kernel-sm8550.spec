@@ -22,6 +22,8 @@ Source0:         %{url}/archive/%{KERNEL_TAG}.tar.gz
 Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{KERNEL_VER}/sm8550.config
 Source2:         extra-sm8550.config
 Source5:         https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v%{V4L2LOOPBACK_VER}.tar.gz#/v4l2loopback-%{V4L2LOOPBACK_VER}.tar.gz
+# Rosemary TPIDRRO_EL0 shim; pinned to a commit, only kernel/linux is used.
+Source6:         https://codeload.github.com/microlift/rosemary/tar.gz/53304e6772e63f28b171d5f0d2b52afa9ef762c3#/rosemary-53304e6.tar.gz
 Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
 Patch1:          0002-media-iris-deblocking-filter-controls.patch
 Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
@@ -44,6 +46,7 @@ Patch20:         0026-asoc-qcom-q6apm-keep-spf-wait.patch
 Patch21:         0024-drm-msm-dsi-phy-clean-up-on-vco-prepare-failure.patch
 Patch22:         0027-dt-bindings-display-msm-dsi-controller-allow-runtime-reparenting.patch
 Patch23:         0028-clk-qcom-clk-rcg2-quiet-init-timeout.patch
+Patch24:         0029-preempt-notifiers-configurable.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
 BuildRequires:   clang lld llvm ccache patch
@@ -52,6 +55,7 @@ Provides:        kernel               = %{version}-%{release}
 Provides:        kernel-core          = %{version}-%{release}
 Provides:        kernel-modules       = %{version}-%{release}
 Provides:        kernel-modules-core  = %{version}-%{release}
+Provides:        kmod(rosemary)
 
 %description
 Mainline kernel for %{PLATFORM_NAME}, packaged for the sheng device booted via
@@ -73,12 +77,20 @@ with the same layout as Fedora's kernel-devel.
 
 %prep
 %setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P7 -P8 -P9 -P10 -P11 -P12 -P13 -P14 -P15 -P16 -P18 -P19 -P20 -P21 -P22 -P23 -p1 -F0
+%patch -P0 -P1 -P2 -P3 -P4 -P5 -P7 -P8 -P9 -P10 -P11 -P12 -P13 -P14 -P15 -P16 -P18 -P19 -P20 -P21 -P22 -P23 -P24 -p1 -F0
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
 # sheng-fedora-packages#7), so it is built here instead of a kmod package.
 tar -xzf %{SOURCE5} -C %{_builddir}
+
+# Rosemary TPIDRRO_EL0 shim: extract only kernel/linux from the pinned
+# archive, stripping rosemary-<commit>/kernel/linux/ so the three module
+# sources land directly in rosemary-kmod/.
+mkdir -p %{_builddir}/rosemary-kmod
+tar -xzf %{SOURCE6} -C %{_builddir}/rosemary-kmod --strip-components=2 \
+    --wildcards '*/kernel/linux/Makefile' '*/kernel/linux/rosemary.c' \
+    '*/kernel/linux/rosemary.h'
 
 # Resolve tag to commit hash without full clone
 COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
@@ -114,6 +126,11 @@ make -C %{_builddir}/sm8550-mainline-%{KERNEL_TAG} \
     ARCH=arm64 CC="ccache clang" LLVM=1 \
     LOCALVERSION="${LOCALVERSION_FULL}" modules
 
+# Build the Rosemary TPIDRRO_EL0 shim against the kernel tree just built,
+# with the same LLVM toolchain and localversion so its vermagic matches.
+make -C %{_builddir}/rosemary-kmod KDIR=%{_builddir}/sm8550-mainline-%{KERNEL_TAG} \
+    ARCH=arm64 CC="ccache clang" LLVM=1
+
 # Save the full kernel version for %%install
 echo "%{KERNEL_VER}${LOCALVERSION_FULL}" > %{_topdir}/BUILD/kernel-version
 
@@ -136,6 +153,9 @@ mv %{buildroot}/lib %{buildroot}/usr/
 install -Dm644 %{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER}/v4l2loopback.ko \
     %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
 zstd -q --rm %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko
+install -Dm644 %{_builddir}/rosemary-kmod/rosemary.ko \
+    %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/rosemary.ko
+zstd -q --rm %{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/extra/rosemary.ko
 
 # 2. Install the uncompressed arm64 Image. %%posttrans copies it to
 #    /boot/sheng/vmlinuz for U-Boot; duplicate images are not shipped.
