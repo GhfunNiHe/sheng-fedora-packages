@@ -10,6 +10,8 @@ diff --git a/src/ipa/libipa/camera_sensor_helper.cpp b/src/ipa/libipa/camera_sen
 +public:
 +	CameraSensorHelperOv32d40()
 +	{
++		/* Measured from dark raw frames: 64 DN at 10-bit. */
++		blackLevel_ = 4096;
 +		/* Gain register 0x3508 is a 16-bit code in 1/256 units. */
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 256 };
 +	}
@@ -21,11 +23,9 @@ diff --git a/src/ipa/libipa/camera_sensor_helper.cpp b/src/ipa/libipa/camera_sen
 +public:
 +	CameraSensorHelperS5kjn1Sheng()
 +	{
-+		/*
-+		 * The sheng driver exposes raw 1/32 gain codes (32 = 1x);
-+		 * the upstream s5kjn1 driver exposes real gains, so it must
-+		 * not use this helper.
-+		 */
++		/* Measured from dark raw frames: 64 DN at 10-bit. */
++		blackLevel_ = 4096;
++		/* The sheng driver exposes raw 1/32 gain codes (32 = 1x). */
 +		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
 +	}
 +};

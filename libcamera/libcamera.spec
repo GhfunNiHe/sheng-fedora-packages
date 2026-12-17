@@ -3,7 +3,7 @@ Version: 0.8.0
 # Rawhide builds 0.8.0 with %%autorelease (currently 4.fc46).  Fedora 44/45
 # will eventually update libcamera to 0.8.0 as well; keep this release high
 # so those official builds do not replace the sheng sensor helpers.
-Release: 100.sheng.1%{?dist}
+Release: 100.sheng.2%{?dist}
 Summary: A library to support complex camera ISPs
 # see .reuse/dep5 and COPYING for details
 License: LGPL-2.1-or-later
@@ -210,6 +210,9 @@ install -D -m 644 %SOURCE3 %{buildroot}/%{_udevrulesdir}/
 %{python3_sitearch}/*
 
 %changelog
+* Thu Dec 17 2026 Sheng Packaging <packaging@sheng.local> - 0.8.0-100.sheng.2
+- Add black level (64 DN at 10-bit, scaled to 4096) to the ov32d40 and
+  s5kjn1-sheng sensor helpers, measured from covered dark raw frames.
 * Sun Dec 13 2026 Sheng Packaging <packaging@sheng.local> - 0.8.0-100.sheng.1
 - Base the package on the Fedora rawhide 0.8.0 build.  Fedora 44/45 will
   update libcamera to 0.8.0; a high release keeps this build (with the
