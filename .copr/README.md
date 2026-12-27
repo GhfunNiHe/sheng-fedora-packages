@@ -32,7 +32,9 @@ Makefile 用 `spectool` 下载 spec 声明的来源，再由 `rpkg srpm` 生成 
 
 `libssc` 由本项目构建，开发文件单独提供为 `libssc-devel`。GitHub Release 构建同样先构建并安装这两个包，再构建设备组件。键盘、触摸屏、充电模式和设备认证组件随 `main` 合并到 `sheng-device-support`，不再作为独立任务构建。
 
-内核 spec 在构建时通过 `git ls-remote` 查询上游标签，因此提交时开启网络；构建超时为六小时。Actions 等待最多六小时，Actions 超时不会取消已经提交的 COPR 构建。
+内核的设备改动维护在 [sm8550-mainline 的 sheng-7.4 分支](https://github.com/GhfunNiHe/sm8550-mainline/tree/sheng-7.4)。更新内核时，在 [内核 spec](../kernel-sm8550/kernel-sm8550.spec) 中将 `KERNEL_COMMIT` 设为已推送的完整提交 ID，并更新 RPM 版本或发行号。生成 SRPM 时，`spectool` 会按该提交下载源码。
+
+COPR 构建和 Actions 等待的超时时间均为六小时。Actions 超时不会取消已经提交的 COPR 构建。
 
 ## 运行和排错
 

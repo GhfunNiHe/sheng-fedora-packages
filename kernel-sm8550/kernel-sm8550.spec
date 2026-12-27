@@ -2,51 +2,29 @@
 # No debuginfo subpackage, matching the --nodebuginfo that the CI builds pass:
 # Copr has no way to pass extra rpmbuild options, so the spec has to say it.
 %global debug_package %{nil}
-%global KERNEL_VER 7.3.4
-%global KERNEL_TAG 7.3.4
-%global KERNEL_RPMVER 7.3.4
+%global KERNEL_COMMIT c6f7bf91e63f56146c4506776517186a3ae860af
+%global KERNEL_SHORTCOMMIT %{sub %{KERNEL_COMMIT} 1 7}
 %global DEVICE_NAME sheng
 %global PLATFORM_NAME sm8550
+%global KERNEL_LOCALVERSION -%{PLATFORM_NAME}-g%{KERNEL_SHORTCOMMIT}
 %global V4L2LOOPBACK_VER 0.15.4
-%global KERNEL_SUFFIX -probe-fixes4
 
-Version:         %{KERNEL_RPMVER}
-Release:         15.%{DEVICE_NAME}%{?dist}
+Version:         7.4.0
+Release:         1.%{DEVICE_NAME}%{?dist}
 ExclusiveArch:   aarch64
 Name:            kernel-%{PLATFORM_NAME}
 Summary:         Mainline Linux kernel for %{PLATFORM_NAME} devices (U-Boot boot)
 License:         GPL-2.0-only
-URL:             https://github.com/ianchb/sm8550-mainline
+URL:             https://github.com/GhfunNiHe/sm8550-mainline
 
-Source0:         %{url}/archive/%{KERNEL_TAG}.tar.gz
-Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/%{KERNEL_VER}/sm8550.config
+Source0:         %{url}/archive/%{KERNEL_COMMIT}.tar.gz#/sm8550-mainline-%{KERNEL_SHORTCOMMIT}.tar.gz
+Source1:         https://github.com/ianchb/sm8550-mainline/releases/download/7.3.4/sm8550.config
 Source2:         extra-sm8550.config
 Source5:         https://github.com/umlaeute/v4l2loopback/archive/refs/tags/v%{V4L2LOOPBACK_VER}.tar.gz#/v4l2loopback-%{V4L2LOOPBACK_VER}.tar.gz
-Patch0:          0001-media-iris-decode-order-output-and-64-capture-buffers.patch
-Patch1:          0002-media-iris-deblocking-filter-controls.patch
-Patch2:          0004-media-iris-preserve-timestamps-on-error-buffers.patch
-Patch3:          0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch
-Patch4:          0006-drm-msm-dsi-no-defer-error.patch
-Patch5:          0007-asoc-cs35l43-no-defer-error.patch
-Patch7:          0010-input-nvt-ts-quiet-thp-logs.patch
-Patch8:          0011-arm64-dts-qcom-sm8550-fix-swr2-ports.patch
-Patch9:          0012-arm64-dts-qcom-sm8550-xiaomi-sheng-dmic-rate.patch
-Patch10:         0013-asoc-wcd938x-handle-impedance-failure.patch
-Patch11:         0014-soc-qcom-apr-install-callback-before-probe.patch
-Patch12:         0018-drm-msm-dsi-reparent-after-phy.patch
-Patch13:         0019-arm64-dts-qcom-reparent-dsi-clocks-at-runtime.patch
-Patch14:         0020-asoc-wcd938x-test-inject.patch
-Patch15:         0021-asoc-wcd938x-test-trigger.patch
-Patch16:         0015-clk-core-skip-unused-parent-powerup.patch
-Patch18:         0017-clk-core-orphan-reparent.patch
-Patch19:         0014b-asoc-qcom-q6apm-install-callback-when-ready.patch
-Patch20:         0026-asoc-qcom-q6apm-keep-spf-wait.patch
-Patch21:         0024-drm-msm-dsi-phy-clean-up-on-vco-prepare-failure.patch
-Patch22:         0027-dt-bindings-display-msm-dsi-controller-allow-runtime-reparenting.patch
-Patch23:         0028-clk-qcom-clk-rcg2-quiet-init-timeout.patch
 
 BuildRequires:   bc bison dwarves diffutils elfutils-devel findutils git-core hmaccalc hostname make openssl-devel perl-interpreter rsync tar which flex bzip2 xz zstd python3 python3-devel python3-pyyaml rust rust-src bindgen rustfmt clippy opencsd-devel net-tools
-BuildRequires:   clang lld llvm ccache patch
+BuildRequires:   clang lld llvm ccache
+Requires(posttrans): kmod gawk
 
 Provides:        kernel               = %{version}-%{release}
 Provides:        kernel-core          = %{version}-%{release}
@@ -58,12 +36,13 @@ Mainline kernel for %{PLATFORM_NAME}, packaged for the sheng device booted via
 U-Boot. U-Boot's sysboot reads /boot/extlinux/extlinux.conf from the root
 filesystem and loads the uncompressed arm64 Image from /boot/sheng/vmlinuz
 with booti. Kernel updates are delivered by dnf without re-flashing a boot
-image. Built from a source archive with the commit hash resolved from the
-upstream tag (e.g. %{KERNEL_VER}-%{PLATFORM_NAME}-gXXXXXXX%{?KERNEL_SUFFIX}).
+image. The kernel release includes the short commit ID from the sheng-7.4
+branch of the SM8550 kernel repository.
 
 %package devel
 Summary:        Development files for kernel-%{PLATFORM_NAME}
 Requires:       kernel-%{PLATFORM_NAME} = %{version}-%{release}
+Requires:       dwarves >= 1.24
 Provides:       kernel-devel = %{version}-%{release}
 
 %description devel
@@ -72,57 +51,51 @@ other akmods) against this kernel.  Installed at /usr/src/kernels/<uname -r>
 with the same layout as Fedora's kernel-devel.
 
 %prep
-%setup -q -n sm8550-mainline-%{KERNEL_TAG}
-%patch -P0 -P1 -P2 -P3 -P4 -P5 -P7 -P8 -P9 -P10 -P11 -P12 -P13 -P14 -P15 -P16 -P18 -P19 -P20 -P21 -P22 -P23 -p1 -F0
+%setup -q -n sm8550-mainline-%{KERNEL_COMMIT}
 
 # Unpack the out-of-tree v4l2loopback source next to the kernel tree.  Fedora
 # keeps out-of-tree modules inside the kernel package (see
 # sheng-fedora-packages#7), so it is built here instead of a kmod package.
 tar -xzf %{SOURCE5} -C %{_builddir}
 
-# Resolve tag to commit hash without full clone
-COMMIT_HASH=$(git ls-remote %{url}.git refs/tags/%{KERNEL_TAG} | awk '{print $1}' | cut -c1-7)
-echo "Tag %{KERNEL_TAG} commit: ${COMMIT_HASH}"
-LOCALVERSION_FULL="-%{PLATFORM_NAME}-g${COMMIT_HASH}%{?KERNEL_SUFFIX}"
-echo "${LOCALVERSION_FULL}" > .lkv_suffix
-
-cp %{SOURCE1} .config
+scripts/kconfig/merge_config.sh -m -Q %{SOURCE1} %{SOURCE2}
 sed -i '/^CONFIG_LOCALVERSION=/d' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/CONFIG_LOCALVERSION_AUTO=n/' .config
 
-# Append extra config, then normalize it with olddefconfig.
-cat %{SOURCE2} >> .config
-
 %build
-LOCALVERSION_FULL=$(cat .lkv_suffix)
-
 export CCACHE_DIR="${CCACHE_DIR:-$HOME/.ccache}"
 export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-10G}"
 export CCACHE_SLOPPINESS="file_macro,locale,time_macros"
 export CCACHE_NOHASHDIR="true"
 mkdir -p "$CCACHE_DIR"
 
-make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" olddefconfig
-make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" \
+make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="%{KERNEL_LOCALVERSION}" olddefconfig
+for option in LTO_NONE RUST ANDROID_BINDER_IPC_RUST DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do
+    if ! grep -qxF "CONFIG_$option=y" .config; then
+        echo "Missing required kernel option CONFIG_$option" >&2
+        exit 1
+    fi
+done
+make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="%{KERNEL_LOCALVERSION}" \
     -j%{?_smp_build_ncpus} Image modules dtbs
 
 # Build v4l2loopback against the kernel tree just built, with the same
 # toolchain (the kernel is LLVM/Clang) and the same LOCALVERSION so the
 # module vermagic matches.
-make -C %{_builddir}/sm8550-mainline-%{KERNEL_TAG} \
+make -C %{_builddir}/sm8550-mainline-%{KERNEL_COMMIT} \
     M=%{_builddir}/v4l2loopback-%{V4L2LOOPBACK_VER} \
     ARCH=arm64 CC="ccache clang" LLVM=1 \
-    LOCALVERSION="${LOCALVERSION_FULL}" modules
+    LOCALVERSION="%{KERNEL_LOCALVERSION}" modules
 
-# Save the full kernel version for %%install
-echo "%{KERNEL_VER}${LOCALVERSION_FULL}" > %{_topdir}/BUILD/kernel-version
+# Keep the boot files, module directory and CI release identifier in sync.
+test "$(cat include/config/kernel.release)" = "%{version}%{KERNEL_LOCALVERSION}"
+cp include/config/kernel.release %{_topdir}/BUILD/kernel-version
 
 %install
 KERNEL_RELEASE=$(cat %{_topdir}/BUILD/kernel-version)
-LOCALVERSION_FULL=$(cat .lkv_suffix)
 
 # 1. Install modules
-make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="${LOCALVERSION_FULL}" \
+make ARCH=arm64 CC="ccache clang" LLVM=1 LOCALVERSION="%{KERNEL_LOCALVERSION}" \
     INSTALL_MOD_PATH=%{buildroot} modules_install
 rm -rf %{buildroot}/lib/modules/*/build
 rm -rf %{buildroot}/lib/modules/*/source
@@ -164,26 +137,28 @@ for f in arch/arm64/Makefile arch/arm64/Kbuild; do
 done
 cp -a arch/arm64/include "${DEVELROOT}/arch/arm64/"
 cp -a include scripts "${DEVELROOT}/"
+# Out-of-tree modules need the BTF resolver and base types from this kernel.
+install -Dm755 tools/bpf/resolve_btfids/resolve_btfids \
+    "${DEVELROOT}/tools/bpf/resolve_btfids/resolve_btfids"
+llvm-objcopy --only-section=.BTF --strip-all vmlinux "${DEVELROOT}/vmlinux"
+ln -s "../../../src/kernels/${KERNEL_RELEASE}" \
+    "%{buildroot}/usr/lib/modules/${KERNEL_RELEASE}/build"
 
 %files
 %license COPYING
 /boot/sm8550-xiaomi-%{DEVICE_NAME}-*.dtb
 /boot/vmlinuz-*
 /usr/lib/modules/*
+%exclude /usr/lib/modules/%{version}%{KERNEL_LOCALVERSION}/build
 
 %files devel
 %{_usrsrc}/kernels/*
+/usr/lib/modules/%{version}%{KERNEL_LOCALVERSION}/build
 
 %posttrans
 set -e
 
-# Resolve the newly installed kernel release: the modules directory this
-# package just wrote under /usr/lib/modules is the newest one.
-KERNEL_RELEASE=$(ls -dt /usr/lib/modules/*/ 2>/dev/null | head -1 | sed 's#/$##; s#.*/##')
-if [ -z "$KERNEL_RELEASE" ]; then
-    echo "CRITICAL: no kernel modules directory found" >&2
-    exit 1
-fi
+KERNEL_RELEASE="%{version}%{KERNEL_LOCALVERSION}"
 echo "kernel-%{PLATFORM_NAME}: configuring U-Boot boot for ${KERNEL_RELEASE}"
 
 # 1. Module dependency database. ext4/UFS are built in, so the kernel mounts
@@ -199,9 +174,8 @@ cp -f "/boot/sm8550-xiaomi-%{DEVICE_NAME}-${KERNEL_RELEASE}.dtb" \
 sync
 
 # 3. extlinux.conf is written only when absent: an upgrade must never clobber
-#    a boot entry the user may have hand-tuned. root= is taken verbatim from
-#    the "/" entry of /etc/fstab; PARTLABEL=/UUID=/LABEL=/dev/... are all
-#    valid kernel root= values, with a fallback to the established default.
+#    a boot entry the user may have hand-tuned. The root entry in fstab
+#    must be usable without an initramfs, e.g. PARTLABEL= or PARTUUID=.
 if [ ! -f /boot/extlinux/extlinux.conf ]; then
     mkdir -p /boot/extlinux
     ROOT_SPEC=$(awk '!/^[[:space:]]*#/ && $2 == "/" { print $1; exit }' /etc/fstab 2>/dev/null || true)
@@ -228,6 +202,12 @@ fi
 echo "SUCCESS: U-Boot boot files synced for ${KERNEL_RELEASE}"
 
 %changelog
+* Sun Dec 27 2026 GhfunNiHe <131235947+GhfunNiHe@users.noreply.github.com> - 7.4.0-1.sheng
+- Build from the sheng-7.4 commit with the device changes integrated.
+- Enable Rust Binder and BTF and disable kernel LTO.
+- Use the matching kernel release for U-Boot and external modules.
+- Provide the build link, BTF data and resolver in the devel package.
+
 * Mon Dec 14 2026 Yong Zhang <zy349931@163.com> - 7.3.4-62.sheng
 - Refresh the upstream patch set: runtime DSI link-clock reparenting,
   q6apm/APR callback handling, clk fixes, swr2 port fixes and the final
